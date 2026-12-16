@@ -93,22 +93,15 @@ function projectedQuestion(phase) {
   return clean(phase.teacher).match(/[“「"]([^”」"]+[？?])[”」"]/u)?.[1];
 }
 
-function cover(lesson, brief, profile, asset) {
+function cover(lesson, brief, profile) {
   const { ink, accent } = profile;
-  // The existing paper-bridge asset is a 4:3 illustrative photograph.
-  const hasPhoto = asset?.href === '../images/paper-bridge.jpg';
-  const width = hasPhoto ? 462 : 1060;
-  const titleSize = hasPhoto ? 70 : 76;
+  const width = 1060, titleSize = 76;
   const heading = fit(lesson.title, width, titleSize, 4);
   const context = [brief?.grade || profile.label, brief?.subject].filter(Boolean).join(' · ');
-  const photo = hasPhoto
-    ? group('main-visual', '558 90 654 490', `<image href="${asset.href}" x="558" y="90" width="652" height="489"/>`)
-    : '';
-  return group('cover-title', hasPhoto ? '68 106 478 478' : '68 106 1144 478',
+  return group('cover-title', '68 106 1144 478',
     rect(76, 133, 52, 6, accent)
     + block(fit(context, width, 25, 2), 76, 188, 25, 33, accent)
-    + block(heading, 76, 292, titleSize, titleSize + 13, ink, true))
-    + photo;
+    + block(heading, 76, 292, titleSize, titleSize + 13, ink, true));
 }
 
 function goals(lesson, profile) {
@@ -205,10 +198,9 @@ function closing(lesson, profile) {
       + block(fit(action, 1030, size, 5), 76, 332, size, size + 13, ink, true));
 }
 
-function scenePage(pages,number,asset){
+function scenePage(pages,number){
  const page=pages[number-1];
- const photo=page.art==='cover'&&asset?.href==='../images/paper-bridge.jpg'?asset.href:null;
- const scene=classroomScene(page,number-1,pages.length,['','123F36','F4F6EC','E5A847','D8EADC','Microsoft YaHei'],photo);
+ const scene=classroomScene(page,number-1,pages.length,['','123F36','F4F6EC','E5A847','D8EADC','Microsoft YaHei']);
  const parts=[[],[]];
  for(const a of scene.nodes){
   const c='#'+a.c;
@@ -216,8 +208,7 @@ function scenePage(pages,number,asset){
   if(a.value!=null){
    const rows=a.value.split('\n').flatMap(v=>wrap(v,a.w,a.size));
    node=block(rows,a.x,a.y+a.size,a.size,Math.round(a.size*1.23),c,a.bold);
-  }else if(a.photo)node=`<image href="${photo}" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}"/>`;
-  else if(a.points)node=`<polygon points="${a.points.map(pair=>pair.join(',')).join(' ')}" fill="${c}"/>`;
+  }else if(a.points)node=`<polygon points="${a.points.map(pair=>pair.join(',')).join(' ')}" fill="${c}"/>`;
   else if(a.circle)node=`<circle cx="${a.x+a.w/2}" cy="${a.y+a.h/2}" r="${a.w/2}" fill="${c}"/>`;
   else node=rect(a.x,a.y,a.w,a.h,c);
   parts[a.y<100?0:1].push(node);
@@ -229,11 +220,11 @@ function scenePage(pages,number,asset){
  return {number,svg,notes:page.notes};
 }
 
-export function classroomPage(job, number, asset) {
+export function classroomPage(job, number) {
   if (/蓝金讲义/.test(job.style || "")) return bluePage(job, number);
   const { lesson, count, brief = {} } = job;
   const sequence=classroomSequence(lesson,brief);
-  if(sequence?.length===count)return scenePage(sequence,number,asset);
+  if(sequence?.length===count)return scenePage(sequence,number);
   const profile = classroomProfile(brief);
   const opening = number === 1;
   const ending = number === count;
@@ -242,9 +233,8 @@ export function classroomPage(job, number, asset) {
   let notes;
 
   if (opening) {
-    artwork = cover(lesson, brief, profile, asset);
-    notes = [lesson.title, ...lesson.preparation,
-      asset ? '题图为纸桥示意图，用于导入，不代表实际课堂或实验结果。' : ''].filter(Boolean);
+    artwork = cover(lesson, brief, profile);
+    notes = [lesson.title, ...lesson.preparation];
   } else if (number === 2) {
     artwork = goals(lesson, profile);
     notes = [...lesson.objectives, ...(lesson.keypoints || []), ...(lesson.difficulties || [])];

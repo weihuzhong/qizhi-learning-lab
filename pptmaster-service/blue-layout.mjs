@@ -66,11 +66,7 @@ function topicGraphic(topic,profile,x,y,w,h,onDark=false){
   const pop=profile.pop;
   const cx=Math.round(x+w/2),cy=Math.round(y+h/2);
   let art=strokeRect(x,y,w,h,bg,onDark?pop:profile.rule,20,onDark?2:2);
-  if(/纸桥/.test(topic)){
-    art+=rect(x+36,cy+44,64,88,fg,6)+rect(x+w-100,cy+44,64,88,fg,6)+
-      `<polygon points="${x+44},${cy+34} ${x+88},${cy+4} ${x+w-88},${cy+4} ${x+w-44},${cy+34} ${x+w-44},${cy+52} ${x+44},${cy+52}" fill="${pop}"/>`+
-      line(x+96,cy+34,x+w-96,cy+34,fg,5)+circle(cx,cy-28,24,fg);
-  }else if(/沉浮|沉与浮/.test(topic)){
+  if(/沉浮|沉与浮/.test(topic)){
     art+=rect(x+44,cy+10,w-88,120,fg,14)+rect(x+54,cy+24,w-108,84,soft,10)+
       line(x+70,cy+44,x+w-70,cy+44,pop,6)+rect(cx-28,cy-46,56,64,pop,10);
   }else if(/阅读|语文|故事|诗|绘本|写作|词/.test(topic)){

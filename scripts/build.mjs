@@ -16,5 +16,3 @@ await writeFile('public/vendor/zip.js',vendors['/vendor/zip.js']);
 
 await mkdir('public/media',{recursive:true});
 await copyFile('worker/media/classroom-cover.jpg','public/media/classroom-cover.jpg');
-
-await copyFile('worker/media/paper-bridge.jpg','public/media/paper-bridge.jpg');

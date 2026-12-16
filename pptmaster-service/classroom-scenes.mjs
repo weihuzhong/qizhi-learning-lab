@@ -15,16 +15,6 @@ export function fractionLesson(b){
 export function classroomSequence(p,b){
  const a=p.phases,labels=a.map(x=>x.name).join('|'),source=a.map(x=>x.teacher+' '+x.student).join(' ');
  let rows;
- if(labels==='提出预测|公平比较|折叠测试|证据交流|出口题'&&/纸桥/.test(p.title)&&/平纸、折扇形纸，逐个轻放积木/.test(source)&&/另一组纸更厚/.test(source))rows=[
- ['一张纸，两摞书。怎样让桥面托住更多积木？','先架一张平纸，请学生描述桥面。照片只作情境示意，不作为实验结果。','封面','cover'],
- ['桥面可以怎样变？','从纸的一端看，哪里不一样？\n用手比画，折痕应该朝哪个方向？','沿着桥跨方向折，让一道道折痕从一摞书通向另一摞。请学生用手比画起伏，别急着公布结果。','对照','folds'],
- ['先说说你的猜想','平纸桥和折扇形纸桥，哪座能托住更多积木？\n画出你选的桥，标出最容易弯的地方。','给学生安静画图的时间，再请不同选择的同学说理由。预测看理由，暂不判对错。','提问','predict'],
- ['怎样才算公平？','两端距离、纸张大小和厚度、积木规格都相同。\n这次只改变什么？','追问积木放在哪里。只改变纸的形状，书的位置、加载位置和方向也要一致。','要点','span'],
- ['每座桥能稳稳托住几块？','分别测试平纸和折扇形纸。\n在桥中央逐个轻放积木，桥塌就停，别伸手接。\n每种重复两次，记下塌前稳稳托住的块数。','每种共测两次，每次换同规格的新纸。第一块就塌，记录零。若积木先滑落，标记原因再测。只用轻小积木，不上重物。','步骤','test'],
- ['让两次记录来说话','在本次条件下，哪座桥托得更多？\n把两次记录都说出来。如果不一致，先查哪里？','把真实数字填到板书或记录单上。两次结果不一致时检查跨度、折痕和放置位置。不要挑掉不合预测的一次。','要点','data'],
- ['这个结论站得住吗？','另一组纸更厚，能直接比较折法吗？\n写一个理由，再改一处实验条件。','先独立作答，再让同伴只检查改法。若只说不能，追问除了形状还有什么变了。','提问','challenge'],
- ['折痕为什么有用？','沿着桥的方向折出起伏，纸桥通常更难向下弯。\n看看瓦楞纸的侧面，你能找到相似的结构吗？','折出的起伏增加了截面的高度，使桥面更能抵抗弯曲。纸的材料没有变。折痕方向、跨度和局部压塌都会影响结果。请用本组数据核对。','要点','explain']
- ];
  if(labels==='阅读设问|事实与推断|证据配对|比较观点|独立表达'&&/小林在出发前两次检查工具清单/.test(source))rows=[
  ['说一个人的特点，要拿得出证据。','先请学生说说怎样知道一个人细心。','封面','book'],
  ['出发之前','小林出发前，两次检查工具清单。\n发现同伴少带了水，他提醒同伴，又停下来等他。','原创短文。先默读，第二遍只圈出动作词，暂不提示性格。','要点','passage'],
@@ -85,35 +75,13 @@ export function classroomScene(page,index,total,theme,photo){
  };
  const {title,body,layout}=page,art=page.art;
  const num=i=>String(i).padStart(2,'0');
- const label=({folds:'观察',predict:'预测',span:'实验设计',test:'动手实验',data:'实验记录',challenge:'独立判断',explain:'联系生活',passage:'原创短文',water:'观察记录',clay:'观察',quarter:'读图',half:'比较',equal:'验证',third:'核对',unequal:'观察'})[art]||({封面:'课堂导入',提问:'想一想',步骤:'动手试试',对照:'比一比',要点:'读一读',推理图:'找联系',记录表:'记一记'})[layout];
+ const label=({passage:'原创短文',water:'观察记录',clay:'观察',quarter:'读图',half:'比较',equal:'验证',third:'核对',unequal:'观察'})[art]||({封面:'课堂导入',提问:'想一想',步骤:'动手试试',对照:'比一比',要点:'读一读',推理图:'找联系',记录表:'记一记'})[layout];
  rect(80,58,30,8,pop);txt(label,125,42,540,44,25,true,accent);
  txt(num(index+1)+'   /   '+num(total),1058,43,162,42,24,true,accent);
- function fold(x,y,n,dx,h){
-  for(let i=0;i<n;i++){
-   let l=x+i*dx,t=y+(i%2?0:h),b=y+(i%2?h:0);
-   poly([[l,t],[l+dx,b],[l+dx,b+12],[l,t+12]],i%2?pop:accent);
-  }
- }
  function strip(x,y,w,count,filled,ratio){
   rect(x,y,w,78,light?'D3E5DA':'456875');
   rect(x,y,w*(ratio||filled/count),78,pop);
   for(let i=1;i<count;i++)rect(x+w*(ratio||i/count)-3,y,6,78,bg);
- }
- function bridge(x,y,w,block){
-  const d=Math.round(w*.21);
-  for(const l of [x,x+w-d]){
-   for(let i=0;i<3;i++){
-    const top=y+12+i*26;
-    rect(l,top,d,24,accent);rect(l+4,top+5,d-12,14,panel);
-   }
-  }
-  rect(x+8,y,w-16,12,fg);
-  if(block){
-   const cx=x+w/2;
-   rect(cx-36,y-72,72,72,pop);
-   poly([[cx-36,y-72],[cx-19,y-87],[cx+53,y-87],[cx+36,y-72]],'FFD881');
-   poly([[cx+36,y],[cx+53,y-15],[cx+53,y-87],[cx+36,y-72]],'BC7226');
-  }
  }
  function artPanel(x,y,w){
   if(art==='book'){
@@ -137,24 +105,14 @@ export function classroomScene(page,index,total,theme,photo){
   const graphic=photo||['clay','book','ribbon'].includes(art),width=graphic?523:1100;
   if(photo)nodes.push({x:646,y:146,w:560,h:420,photo});
   else if(graphic)artPanel(685,192,490);
-  const heading=cap&&title==='纸桥为什么能承重'?'纸桥为什么\n能承重？':cap&&title==='用文本证据理解人物'?'用文本证据\n理解人物':title;
+  const heading=cap&&title==='用文本证据理解人物'?'用文本证据\n理解人物':title;
   txt(heading,78,153,width,230,graphic?72:78,true);
   rect(82,404,72,8,pop);
   txt(body,80,451,width,202,graphic?34:37);
  }else{
   txt(title,78,111,1128,114,56,true);
-  if(art==='folds'){
-   rect(80,256,536,206,panel);rect(644,256,554,206,panel);
-   rect(135,342,426,12,accent);fold(720,306,8,50,74);
-   txt('平纸',308,398,150,50,28,true);txt('折扇形纸',863,398,175,50,28,true);
-   txt(body,80,505,1110,151,37,true);
-  }else if(art==='span'){
-   bridge(184,335,912,true);
-   rect(376,456,528,4,pop);rect(374,440,5,34,pop);rect(900,440,5,34,pop);
-   txt('两摞书之间的距离',507,475,378,48,28,true,accent);
-   txt(body,80,536,1130,145,34,true);
-  }else if(art==='data'||art==='water'){
-   const rows=art==='data'?[['桥面','第 1 次（块）','第 2 次（块）'],['平纸','',''],['折扇形纸','','']]:[['物体','我的预测','实际观察'],['木块','',''],['石块','',''],['实心橡皮泥','','']];
+  if(art==='water'){
+   const rows=[['物体','我的预测','实际观察'],['木块','',''],['石块','',''],['实心橡皮泥','','']];
    const rh=rows.length===4?69:88;
    rows.forEach((row,i)=>row.forEach((s,j)=>{
     const x=80+j*375,y=225+rh*i;
@@ -163,13 +121,9 @@ export function classroomScene(page,index,total,theme,photo){
     else rect(x+62,y+rh-27,244,2,accent);
    }));
    txt(body,80,534,1125,148,34,true);
-  }else if(art==='clay'||art==='explain'){
+  }else if(art==='clay'){
    txt(body,80,264,586,348,37,true);
-   if(art==='clay')artPanel(704,240,488);
-   else{
-    rect(720,324,454,13,accent);fold(728,337,10,44,87);rect(720,436,454,13,accent);
-    txt('瓦楞纸的侧面',834,495,300,60,30,true);
-   }
+   artPanel(704,240,488);
   }else if(['unequal','half','third','quarter','equal'].includes(art)){
    if(art==='quarter')strip(146,307,988,4,1);
    else{

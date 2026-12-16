@@ -3,22 +3,22 @@ import test from 'node:test';
 import { classroomPage } from '../pptmaster-service/classroom-draft.mjs';
 import { templateCatalog, templateLesson } from '../worker/template-catalog.js';
 
-test('paper bridge lesson keeps the experiment sequence and projects the exit question', () => {
-  const template = templateCatalog.find(entry => entry.id === 'science');
+test('reading lesson keeps the story sequence and hides the answer in notes', () => {
+  const template = templateCatalog.find(entry => entry.id === 'reading');
   const job = {
     lesson: templateLesson(template),
     brief: { grade: template.grade, subject: template.subject },
     count: 8,
   };
   const page = number => classroomPage(job, number);
-  assert.match(page(4).svg, /两端距离.*纸张大小.*积木规格/);
-  assert.match(page(5).svg, /分别测试平纸和折扇形纸.*逐个轻放积木.*重复两次/);
-  assert.match(page(5).notes, /积木跌落风险/);
-  assert.match(page(7).svg, /另一组纸更厚，能直接比较折法吗？/);
-  assert.doesNotMatch(page(7).svg, /建议同纸测试/);
-  assert.match(page(7).notes, /建议同纸测试/);
+  assert.match(page(2).svg, /两次检查工具清单/);
+  assert.match(page(4).svg, /文中的事实/);
+  assert.match(page(4).svg, /从来不犯错/);
+  assert.doesNotMatch(page(4).svg, /超出了文本/);
+  assert.match(page(4).notes, /超出了文本/);
+  assert.match(page(7).svg, /因为/);
   assert.doesNotMatch(page(1).svg, /<image/);
-  const image = { href: '../images/paper-bridge.jpg' };
-  assert.match(classroomPage(job, 1, image).svg, /<image/);
-  assert.doesNotMatch(classroomPage(job, 4, image).svg, /<image/);
+  const custom = {...job,lesson:{...job.lesson,title:'独立备课',phases:[{...job.lesson.phases[0],name:'导入'}]}};
+  assert.match(classroomPage(custom,1).svg, /独立备课/);
+  assert.doesNotMatch(classroomPage(custom,1).svg, /<image/);
 });

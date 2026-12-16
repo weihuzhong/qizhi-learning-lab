@@ -12,7 +12,7 @@ const HERE=path.dirname(fileURLToPath(import.meta.url));
 const SKILL=path.resolve(process.env.PPTMASTER_SKILL_DIR||'/opt/pptmaster/skills/ppt-master');
 const BASE=process.env.QIZHI_ORIGIN||'https://qizhi-wuhaozhe.netlify.app';
 const COMMIT='3c956467cd053fec36816cb7d2ca973729a5d4d1';
-const RUNNER_REVISION='teaching-studio-2';
+const RUNNER_REVISION='teaching-studio-3';
 const overflow=createOverflow({base:BASE,origin:'https://qizhi-learning-lab.onrender.com',
  directory:path.join(os.tmpdir(),'qizhi-overflow-jobs')});
 const draftDirectory=path.join(os.tmpdir(),'qizhi-ppt-drafts');
@@ -211,7 +211,7 @@ function pageFailure(error){
  return error.status?'模型网关暂不可用':'模型连接中断';
 }
 
-function validatePage(pages,number,asset){
+function validatePage(pages,number){
  const matches=pages.filter(page=>page?.number===number||
   (typeof page?.number==='string'&&/^\d{1,2}$/.test(page.number)&&Number(page.number)===number));
  if(matches.length!==1)throw new PageOutputError('模型没有返回唯一的指定页码');
@@ -226,7 +226,7 @@ function validatePage(pages,number,asset){
  const unsafe=/<\s*\?|<!|<\/?(?:[\w.-]+:)?(?:script|style|foreignObject|a|use)\b|\s(?:style|src|on\w+|xml:base)\s*=/i;
  const hrefs=svg.matchAll(/\b(?:href)\s*=\s*(['"])(.*?)\1/gi);
  const urls=svg.matchAll(/\burl\s*\(([^)]*)\)/gi);
- const external=[...hrefs].some(match=>!/^#[\w.-]+$/.test(match[2])&&match[2]!==asset?.href)||
+ const external=[...hrefs].some(match=>!/^#[\w.-]+$/.test(match[2]))||
   [...urls].some(match=>!/^#[\w.-]+$/.test(match[1]));
  if(svg.length>24000||!/^<svg\s/.test(svg)||!svg.endsWith('</svg>'))throw new PageOutputError('模型返回的SVG不完整或过长');
  if(unsafe.test(svg)||external)throw new PageOutputError('SVG含不支持的元素或外部资源');
@@ -267,20 +267,9 @@ async function executeJob(job){
   await run('project_manager.py',['init',projectName,'--format','ppt169','--quick-generate','--dir',root],'课件目录初始化失败');
   const calibration=await run('text_measure.py',['calibrate',project,
    '--role','title:Microsoft YaHei:48','--role','body:Microsoft YaHei:30','--role','label:Microsoft YaHei:24'],'课件字体测量失败');
-  let asset;
-  if(/纸桥/.test(job.lesson.title)){
-   const response=await fetch(BASE+'/media/paper-bridge.jpg',{signal:AbortSignal.timeout(5000)}).catch(()=>null);
-   const bytes=response?.ok?Buffer.from(await response.arrayBuffer().catch(()=>new ArrayBuffer(0))):null;
-   if(bytes?.length>0&&bytes.length<=2000000){
-    const images=path.join(project,'images');
-    await mkdir(images,{recursive:true});
-    await writeFile(path.join(images,'paper-bridge.jpg'),bytes);
-    asset={href:'../images/paper-bridge.jpg',description:'可选纸桥示意图，为AI生成素材，仅供情境导入，不能描述为真实课堂或实验数据。'};
-   }
-  }
   const audience=classroomProfile(job.brief);
   const illustrated=audience.body>=32||/插画|插图|绘本|卡通|童趣/.test(job.style||'');
-  const brief={lesson:job.lesson,brief:job.brief,style:job.style,count:job.count,asset,
+  const brief={lesson:job.lesson,brief:job.brief,style:job.style,count:job.count,
    audience:audience.label,ageDesignRequirements:audience.guide};
   let draftReason='';
   let designIssues=[];
@@ -288,7 +277,7 @@ async function executeJob(job){
    draftReason=reason;
    await progress('designing','正在使用教案生成可编辑课堂初稿');
    for(const number of numbers){
-    const page=classroomPage(job,number,asset);
+    const page=classroomPage(job,number);
     await writeFile(path.join(svgDir,pageFile(number)),page.svg,'utf8');
     drafts.set(number,page);
    }
@@ -351,7 +340,7 @@ async function executeJob(job){
     for(const number of input.numbers){
      let page;
      try{
-      page=validatePage(pages,number,asset);
+      page=validatePage(pages,number);
      }catch(error){
       failed.set(number,pageFailure(error));
       continue;
