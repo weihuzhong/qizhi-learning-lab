@@ -44,3 +44,10 @@ test('every sample supports local presentation and structural review',()=>{
   assert.equal(diagnose(lesson,b).length,8);
  }
 });
+import {trialSummary} from '../worker/studio/pilot.js';
+test('study summaries preserve failures and exclude incomplete times and absent ratings',()=>{
+ const method='通用 AI';
+ const entries=[{method,status:'完成',minutes:6,edits:1,score:4},{method,status:'失败',minutes:55,edits:0,score:null},{method,status:'完成',minutes:12,edits:2,score:null}];
+ assert.deepEqual(trialSummary(entries)[1],{method,count:3,finished:2,time:'9',edits:'1.5',rating:'4'});
+ assert.equal(trialSummary([])[0].time,'—');
+});

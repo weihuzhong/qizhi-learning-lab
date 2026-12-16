@@ -125,4 +125,5 @@ body:not(.q-home) .lessonsection{scroll-margin-top:96px}
 @media(max-width:720px){#content .q-tools .btn{flex-grow:1}.lesson-workspace{min-width:0}.q-public .q-header nav.shown{background:#fafbf7}.q-public .q-header nav.shown~#qHamb{position:fixed;top:32px;right:32px}}
 #content .stagebar span[aria-current=step]{font-weight:700;color:var(--accent)}
 @media(max-width:720px){#content .stagebar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}#content .stagebar i{display:none}#content .stagebar span{white-space:nowrap;font-size:14px}.preptabs{scroll-margin-top:80px}}
+#qTrial[hidden]{display:none!important}
 </style>`;

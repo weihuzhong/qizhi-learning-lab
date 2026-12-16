@@ -33,6 +33,7 @@ async function verifyCloudStorage() {
   if (migration?.verified !== true || !/^[a-f0-9]{64}$/.test(migration.manifest)) throw Error('旧数据导入尚未验证，拒绝切换正式接口');
   activeStore=stores.cloudStore;
   return createAppApi({ ...stores, vaultSecret, model: process.env.LLM_MODEL || 'deepseek-flash',
+    sponsoredTrial:readOnly?null:{key:process.env.QIZHI_TRIAL_KEY,limit:process.env.QIZHI_TRIAL_LIMIT},
     requestPptWake: readOnly ? undefined : warmPptRunner });
 }
 
@@ -60,6 +61,7 @@ const apiRoute = /^\/api\/(?:status$|chat$|lesson(?:\/|$)|cloud\/|deck\/|ppt\/)/
 import {extras} from '../worker/studio/files.js';
 const assets = new Map([
   ...extras.map(([name,type])=>['/'+name,[name,type]]),
+  ['/downloads/portable.zip',['portable.zip','application/zip']],
   ['/sw.js',['sw.js','text/javascript; charset=utf-8']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/design-preview', ['design-preview.html', 'text/html; charset=utf-8']],

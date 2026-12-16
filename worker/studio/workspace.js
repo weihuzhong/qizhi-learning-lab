@@ -129,6 +129,20 @@ export function installStudio({showPack,pilot}){
  render=function(){
   old();
   if(active==='home'&&offlineReady&&$('qOffline'))$('qOffline').textContent='本机备课已可离线使用';
+  if(active==='settings'){
+   $('content').insertAdjacentHTML('afterbegin','<section class="q-box"><h3>课前连接检查</h3><p>分别验证网站、云端存储和在线课件服务。首次唤醒可能需要一分钟。</p>'+action('qHealth','检查三项连接')+'<div id="qServices" aria-live="polite"></div></section>');
+   bindId('qHealth',async()=>{
+    const btn=$('qHealth'),status=$('qServices');btn.disabled=true;status.replaceChildren();
+    await Promise.all([['网站','/healthz'],['云端存储','/readyz'],['在线课件','/ppt-readyz']].map(async([name,path])=>{
+     const line=document.createElement('p');status.append(line);line.textContent=name+'　检查中…';
+     for(let i=0;i<3;i++){
+      try{const r=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(16000)});if(r.ok&&(await r.json()).ok){line.textContent=name+'　连接正常';return}}catch{}
+      if(i<2){line.textContent=name+'　正在重试…';await new Promise(resolve=>setTimeout(resolve,4000))}
+     }
+     line.textContent=name+'　暂未就绪，可先使用本机备课和课件导出。';
+    }));btn.disabled=false;
+   });
+  }
   if(active==='account'&&S().lessons.length){
    $('content').insertAdjacentHTML('beforeend','<section class="q-box"><h3>本机备课记录</h3>'+S().lessons.map((x,i)=>'<div class="q-actions"><button class="btn small" data-archive="'+i+'">载入副本</button>'+esc(x.lesson.title)+' · '+esc(x.brief.grade)+' · v'+Number(x.version||1)+'</div>').join('')+'</section>');
    document.querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>loadPackage(clone(S().lessons[b.dataset.archive]),'本机备课记录'));
@@ -136,6 +150,7 @@ export function installStudio({showPack,pilot}){
   if(active==='online'){
    $('content').insertAdjacentHTML('beforeend','<section class="q-box"><h3>支教交接与试用</h3><p>在教案页写入课后记录，通过教研组分享。接手人载入副本后，可在再次生成时选择参考记录。</p>'+button('qPilot','下载匿名试用表与盲评指南')+'</section>');
    bindId('qPilot',()=>pilot().catch(e=>toast(e.message)));
+   trialPanel();
   }
   if(active==='memory'){
    const has=rx=>S().preferences.some(x=>rx.test(x));
@@ -158,6 +173,19 @@ export function installStudio({showPack,pilot}){
   for(const key of ['topic','grade','subject'])$('brief-'+key).addEventListener('input',()=>{$('qRefs').innerHTML=sourceBox();if(scope!==scopeKey()){scope=scopeKey()}});
   $('generateLesson').addEventListener('click',updateBrief,{capture:true});
   $('generateLesson').insertAdjacentHTML('beforebegin','<button class="btn" id="qQuick" '+(generating?'disabled':'')+'>本机起草 · 免登录</button>');
+  $('qQuick').insertAdjacentHTML('afterend','<button class="btn" id="qTrial" '+(window.qizhiTrial?'':'hidden')+'>平台试用 · 一次教案</button>');
+  bindId('qTrial',async()=>{
+   if(generating)return;
+   try{
+    updateBrief();const brief=cleanLessonBrief();checkBrief(brief);
+    if(!confirm('发送当前备课条件到 DeepSeek，使用平台一次试用额度？即使生成失败也计入限额。现有完整教案会备份，未完成草稿将关闭。'))return;
+    generating=true;render();
+    const {lesson}=await api('lesson/trial',{brief});
+    generating=false;
+    if(!sameLessonScope(brief,T().brief))return toast('课题已切换，已保留当前内容');
+    confirmLesson(normaliseLesson(lesson),brief,'平台试用 · 待核对');
+   }catch(e){toast(e.message)}finally{generating=false;render()}
+  });
   bindId('qQuick',()=>{
    try{
     updateBrief();checkBrief(T().brief);

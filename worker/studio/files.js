@@ -1,5 +1,5 @@
 export const extras = [
- ['book.svg','image/svg+xml'],['bridge.pptx','application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+ ['pilot.zip','application/zip'],['book.svg','image/svg+xml'],['bridge.pptx','application/vnd.openxmlformats-officedocument.presentationml.presentation'],
  ...Array.from({length:8},(_,i)=>['slide-'+(i+1)+'.png','image/png'])
 ].map(([name,type])=>['media/'+name,type,'worker/media/'+name]);
 for(const [name,source,type='text/javascript; charset=utf-8'] of [

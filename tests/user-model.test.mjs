@@ -125,3 +125,37 @@ test('an imported binding with an unavailable vault key preserves login and requ
  assert.equal((await run(migrated.handle,'cloud/model',{apiKey:keyB},account.cookie)).status,200);
  assert.equal((await migrated.status(request('status',undefined,account.cookie))).configured,true);
 });
+
+test('sponsored lesson requires explicit opt-in and atomically reserves one non-retrying call',async()=>{
+ const cloudStore=new Store(),pptStore=new Store();
+ let calls=0;
+ const fetcher=async()=>{calls++;return new Response(null,{status:503})};
+ const brief={topic:'纸桥为什么能承重',grade:'五年级',subject:'科学',minutes:40};
+ const opts={cloudStore,pptStore,fetcher,vaultSecret};
+ const api=createAppApi({...opts,sponsoredTrial:{key:keyA,limit:1}});
+ const a=await register(api,'trial-a'),b=await register(api,'trial-b');
+ assert.equal((await run(createAppApi(opts),'lesson/trial',{brief},a.cookie)).status,403);
+ assert.equal((await run(api,'lesson/trial',{brief})).status,401);
+ assert.equal((await run(api,'lesson/trial',{brief:{}} ,a.cookie)).status,400);
+ assert.equal(calls,0);
+ const attempts=await Promise.all([a,a,b].map(x=>run(api,'lesson/trial',{brief},x.cookie)));
+ assert.equal(calls,1);assert.deepEqual(attempts.map(r=>r.status).sort(),[429,429,502]);
+});
+
+test('trial only sends the limited lesson, never raw context or personal credentials',async()=>{
+ const cloudStore=new Store(),pptStore=new Store();
+ const template=templateCatalog.find(t=>t.id==='science'),lesson=templateLesson(template);
+ const fetcher=async(url,options)=>{
+  assert.equal(url,'https://api.deepseek.com/chat/completions');
+  assert.equal(options.headers.authorization,'Bearer '+keyB);
+  const body=JSON.parse(options.body);assert.equal(body.max_tokens,3000);
+  assert.doesNotMatch(body.messages[1].content,/other-secret/);
+  assert.match(body.messages[1].content,/第103页/);
+  return Response.json({choices:[{message:{content:JSON.stringify(lesson)}}]});
+ };
+ const api=createAppApi({cloudStore,pptStore,vaultSecret,fetcher,sponsoredTrial:{key:keyB,limit:1}});
+ const account=await register(api,'trial-user');
+ const result=await run(api,'lesson/trial',{brief:{topic:template.title,grade:template.grade,subject:template.subject,minutes:40},context:'other-secret'},account.cookie);
+ assert.equal(result.status,200);
+ assert.equal(result.data.lesson.title,template.title);
+});

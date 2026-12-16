@@ -71,7 +71,7 @@ export function installHome(){
  ['怎样交接给下一位老师？','在课后交接里保存去标识的反思，核对内容后分享至教研组，或把教学包交给同伴。'],
  ['PPT 可以修改吗？','本机课件支持逐页调版、更换图片，导出后可以在 PowerPoint 中继续编辑文本。']
  ].map(([a,b])=>'<details><summary>'+a+'</summary><p>'+b+'</p></details>').join('')}</section>
- <footer class="q-wrap"><span id="qOffline">启知未来　·　协同备课工作台</span><button id="qPrivacy">隐私说明</button><button id="qTerms">使用条款</button><a href="#create">开始备课 ↑</a></footer></div>`;
+ <footer class="q-wrap"><span id="qOffline">启知未来　·　协同备课工作台</span><a id="qDownloadOffline" href="/downloads/portable.zip" download="启知未来离线版.zip">下载离线版 ↓</a><button id="qPrivacy">隐私说明</button><button id="qTerms">使用条款</button><a href="#create">开始备课 ↑</a></footer></div>`;
  const baseRender=render;
  render=function(){
   document.body.classList.toggle('q-home',active==='home');
@@ -80,7 +80,7 @@ export function installHome(){
   if(active==='home'){
    document.querySelector('[data-backhome]').onclick=()=>window.scrollTo(0,0);
    bindId('qHamb',()=>{menu=!$('qMenu').classList.contains('shown');$('qMenu').classList.toggle('shown',menu);$('qHamb').setAttribute('aria-expanded',String(menu));$('qHamb').textContent=menu?'关闭':'菜单'});
-   $('qMenu').onclick=()=>{if($('qMenu').classList.contains('shown'))$('qHamb').click()};
+   $('qMenu').onclick=()=>{if($('qMenu')?.classList.contains('shown'))$('qHamb').click()};
    $('qTopic').oninput=e=>topic=e.target.value;
    $('create').onsubmit=e=>{
     e.preventDefault();

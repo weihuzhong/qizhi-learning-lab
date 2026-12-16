@@ -1,7 +1,7 @@
 export function installPacks(pptBlob){
  async function sheet(title,rows,lesson){
   const D=window.docx;
-  const text=(str,size=24,color='21372F',bold=false,space=155)=>new D.Paragraph({spacing:{before:space,after:100,line:360},children:[new D.TextRun({text:String(str),font:'Microsoft YaHei',color,bold,size})]});
+  const text=(str,size=24,color='21372F',bold=false,space=125)=>new D.Paragraph({keepNext:bold,spacing:{before:space,after:100,line:360},children:[new D.TextRun({text:String(str),font:'Microsoft YaHei',color,bold,size})]});
   const children=[text('启知未来     /     '+lesson.title,21,'167459',true),text(title,38,'153E34',true,220)];
   for(const [label,...lines] of rows){
    children.push(text(label,26,'14654D',true,220));
@@ -16,7 +16,7 @@ export function installPacks(pptBlob){
   const refs=standardsFor(T().brief);
   return {
    '学生学习单':[...group,...p.phases.map((x,i)=>[(i+1)+'　'+x.name,x.student,space]),['我改变想法的依据',space]],
-   '分层练习':[...group,['基础题','用自己的话解释今天的核心问题。',...p.objectives,space],['应用题',p.phases.at(-1).student,space],['挑战题',...p.homework,'改变一个条件，原来的判断还成立吗？写下理由。',space]],
+   '分层练习':[...group,['基础题','用自己的话解释今天的核心问题。',...p.objectives,space],['应用题',p.phases.at(-1).teacher.match(/[“「]([^”」]*？)[”」]/)?.[1]||'结合本课的例子完成下面的任务。',p.phases.at(-1).student,space],['挑战题',...p.homework,'改变一个条件，原来的判断还成立吗？写下理由。',space]],
    '教师评价与参考答案':[['基础题参考要点',...p.keypoints],['应用题参考依据',p.phases.at(-1).check],['挑战题评价','能说明新条件、给出例子并解释结论的适用范围。'],...p.phases.map(x=>[x.name,x.check,'□ 已达到　　□ 需支持　　观察记录 _____________________']),['课末评价',...p.assessment]],
    '板书设计':[['左区　课题与目标',p.title,...p.objectives],['中区　活动与证据',...p.board],['右区　归纳与追问',...p.keypoints,'学生问题 _____________________________________']],
    '材料与课标核对':[['课前逐项核对',...p.preparation.map(x=>'□ '+x)],['资源替代',...p.differentiation],['参考资料',...p.sources,...refs.map(x=>'《义务教育科学课程标准（2022年版）》第 '+x.page+' 页 '+x.id+'　'+x.quote)]],

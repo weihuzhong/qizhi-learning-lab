@@ -32,3 +32,5 @@ const digest=createHash('sha256');
 for(const route of shell)digest.update(await readFile('public'+(route==='/'?'/index.html':route)));
 const sw=await readFile('worker/studio/offline.js','utf8');
 await writeFile('public/sw.js','const version="qizhi-shell-'+digest.digest('hex').slice(0,16)+'",shell='+JSON.stringify(shell)+';\n'+sw);
+import {buildPortable} from './portable.mjs';
+await buildPortable();
