@@ -1,3 +1,4 @@
+import {classroomSequence,classroomScene} from './classroom-scenes.mjs';
 import {classroomPage as bluePage} from "./blue-layout.mjs";
 const profiles = {
   young: {
@@ -204,9 +205,35 @@ function closing(lesson, profile) {
       + block(fit(action, 1030, size, 5), 76, 332, size, size + 13, ink, true));
 }
 
+function scenePage(pages,number,asset){
+ const page=pages[number-1];
+ const photo=page.art==='cover'&&asset?.href==='../images/paper-bridge.jpg'?asset.href:null;
+ const scene=classroomScene(page,number-1,pages.length,['','123F36','F4F6EC','E5A847','D8EADC','Microsoft YaHei'],photo);
+ const parts=[[],[]];
+ for(const a of scene.nodes){
+  const c='#'+a.c;
+  let node;
+  if(a.value!=null){
+   const rows=a.value.split('\n').flatMap(v=>wrap(v,a.w,a.size));
+   node=block(rows,a.x,a.y+a.size,a.size,Math.round(a.size*1.23),c,a.bold);
+  }else if(a.photo)node=`<image href="${photo}" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}"/>`;
+  else if(a.points)node=`<polygon points="${a.points.map(pair=>pair.join(',')).join(' ')}" fill="${c}"/>`;
+  else if(a.circle)node=`<circle cx="${a.x+a.w/2}" cy="${a.y+a.h/2}" r="${a.w/2}" fill="${c}"/>`;
+  else node=rect(a.x,a.y,a.w,a.h,c);
+  parts[a.y<100?0:1].push(node);
+ }
+ const role=number===1?'cover':number===pages.length?'ending':'content';
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" data-pptx-page-role="${role}" font-family="Microsoft YaHei">`
+  +rect(0,0,1280,720,'#'+scene.bg)+group('class-stage','58 18 1170 80',parts[0].join(''))
+  +group('main-visual','55 101 1170 600',parts[1].join(''))+'</svg>';
+ return {number,svg,notes:page.notes};
+}
+
 export function classroomPage(job, number, asset) {
   if (/蓝金讲义/.test(job.style || "")) return bluePage(job, number);
   const { lesson, count, brief = {} } = job;
+  const sequence=classroomSequence(lesson,brief);
+  if(sequence?.length===count)return scenePage(sequence,number,asset);
   const profile = classroomProfile(brief);
   const opening = number === 1;
   const ending = number === count;
