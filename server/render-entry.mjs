@@ -17,12 +17,21 @@ let verifiedApi;
 let verification;
 let retryAfter = 0;
 
+let activeStore;
 async function verifyCloudStorage() {
   const vaultSecret = process.env.USER_MODEL_VAULT_SECRET;
   if (!vaultSecret || vaultSecret.length < 24) throw Error('缺少个人密钥保险箱配置');
   const stores = createSupabaseStores(process.env);
-  const migration = await stores.cloudStore.get(migrationKey);
+  // Retry only a transient, read-only probe. Do not repeat writes or generation.
+  let migration;
+  try { migration=await stores.cloudStore.get(migrationKey); }
+  catch(error){
+    if(error.status!==503)throw error;
+    await new Promise(resolve=>setTimeout(resolve,800));
+    migration=await stores.cloudStore.get(migrationKey);
+  }
   if (migration?.verified !== true || !/^[a-f0-9]{64}$/.test(migration.manifest)) throw Error('旧数据导入尚未验证，拒绝切换正式接口');
+  activeStore=stores.cloudStore;
   return createAppApi({ ...stores, vaultSecret, model: process.env.LLM_MODEL || 'deepseek-flash',
     requestPptWake: readOnly ? undefined : warmPptRunner });
 }
@@ -34,7 +43,9 @@ async function getVerifiedApi() {
   if (Date.now() < retryAfter) return null;
   verification ??= verifyCloudStorage()
     .then(handler => { verifiedApi = handler; return handler; })
-    .catch(() => {
+    .catch((error) => {
+      const code=String(error?.cause?.code||error?.cause?.status||error.name);
+      if(/^[A-Za-z0-9_]{1,32}$/.test(code))console.warn('Cloud verification reason:',code);
       retryAfter = Date.now() + 5000;
       console.warn('Supabase storage verification unavailable. Cloud routes will retry.');
       return null;
@@ -46,7 +57,10 @@ async function getVerifiedApi() {
 const port = Number(process.env.PORT || 10000);
 const origin = new URL(process.env.RENDER_EXTERNAL_URL || 'http://localhost:' + port).origin;
 const apiRoute = /^\/api\/(?:status$|chat$|lesson(?:\/|$)|cloud\/|deck\/|ppt\/)/;
+import {extras} from '../worker/studio/files.js';
 const assets = new Map([
+  ...extras.map(([name,type])=>['/'+name,[name,type]]),
+  ['/sw.js',['sw.js','text/javascript; charset=utf-8']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/design-preview', ['design-preview.html', 'text/html; charset=utf-8']],
   ['/vendor/pptx.js', ['vendor/pptx.js', 'text/javascript; charset=utf-8']],
@@ -184,6 +198,20 @@ createServer(async (req, res) => {
         writesPaused: readOnly,
       });
     }
+    if(req.method==='GET' && ['/readyz','/ppt-readyz'].includes(url.pathname)){
+      const target=url.pathname==='/readyz'?'storage':'ppt';
+      let ok=false;
+      try{
+        if(target==='ppt'){
+          const r=await fetch(pptRunner+'/health',{signal:AbortSignal.timeout(8000),redirect:'error'});
+          ok=r.ok&&(await r.json()).integrity===true;
+        }else if(databaseEnabled&&await getVerifiedApi()){
+          const record=await activeStore.get(migrationKey);
+          ok=record?.verified===true&&/^[a-f0-9]{64}$/.test(record.manifest);
+        }
+      }catch{}
+      return json(res,ok?200:503,{ok,target});
+    }
     const worker = url.pathname.startsWith('/api/ppt/worker/');
     if (apiRoute.test(url.pathname) && (!worker || (databaseEnabled && req.method === 'POST'))) {
       const localApi = databaseEnabled ? await getVerifiedApi() : undefined;
@@ -193,16 +221,20 @@ createServer(async (req, res) => {
       return await forwardApi(req, res, url, localApi);
     }
     const asset = assets.get(url.pathname);
+    if(!asset&&req.headers.accept?.includes('text/html')&&req.method==='GET'){
+      res.writeHead(404,{'content-type':'text/html; charset=utf-8'});
+      return res.end('<html lang="zh-CN"><title>页面未找到 · 启知未来</title><main style="padding:12%;color:#153e34"><img width="52" src="/media/book.svg"><h1>找不到这个页面</h1><a href="/">返回启知未来</a></main></html>');
+    }
     if (!asset || req.method === 'POST') return json(res, 404, { error: '页面不存在' });
     res.writeHead(200, {
       'content-type': asset[1],
       'content-length': asset[0].length,
-      'cache-control': asset[1].startsWith('text/html') ? 'no-cache' : 'public, max-age=300',
+      'cache-control': asset[1].startsWith('text/html') || url.pathname==='/sw.js' ? 'no-cache' : 'public, max-age=300',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'same-origin',
       'content-security-policy': url.pathname === '/office-preview.html'
         ? "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts"
-        : "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' " + new URL(pptRunner).origin + "; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+        : "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' " + new URL(pptRunner).origin + "; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
     });
     res.end(req.method === 'HEAD' ? undefined : asset[0]);
   } catch {

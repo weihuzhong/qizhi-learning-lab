@@ -1,3 +1,4 @@
+import {visual} from './studio/style.js';
 import {onlinePptEnabled} from './ppt-online-config.js';
 import {stagedApi} from './staged-api.js';
 import {modelOptions,modelError,modelFetch} from './model-provider.js';
@@ -26,7 +27,7 @@ export default {async fetch(request,env){
  if(url.pathname.startsWith('/api/deck/'))return json({error:'旧版课件接口已停用，请在“制作 PPT”页面提交整稿后台任务。',code:'PPTMASTER_ENDPOINT_RETIRED'},410);
  if(url.pathname.startsWith('/api/lesson/'))return stagedApi(request,env);
  if(url.pathname==='/api/lesson')return teachingApi(request,env);
- if(url.pathname==='/api/status')return json({configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-3.3.0",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
+ if(url.pathname==='/api/status')return json({configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-4.0.0",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
  if(url.pathname==='/api/chat'){
   if(request.method!=='POST')return json({error:'仅接受POST请求'},405);
   if(request.headers.get('origin')!==url.origin)return json({error:'来源不匹配'},403);
@@ -46,10 +47,10 @@ export default {async fetch(request,env){
  if(url.pathname!=='/'&&!preview)return new Response('Not found',{status:404});
  const markup=preview?page.replaceAll("'qizhi-v1'","'qizhi-notebook-preview-v1'"):page;
  const boot=preview?appearanceBoot.replace("'qizhi-appearance-v1'","'qizhi-notebook-appearance-v1'"):appearanceBoot;
- const styles=teachingStyles+appearanceStyles+notebookStyles+(preview?landingPreviewStyles+'<meta name="robots" content="noindex">':'');
+ const styles=teachingStyles+appearanceStyles+notebookStyles+(preview?landingPreviewStyles+'<meta name="robots" content="noindex">':visual);
  return new Response(markup.replace('<meta charset="utf-8">',()=>'<meta charset="utf-8">'+boot).replace('</head>',()=>styles+'</head>').replace('</body>',()=>'<script src="/vendor/pptx.js"></script><script src="/vendor/docx.js"></script><script src="/vendor/zip.js"></script><script>'+teachingClient(preview)+'</script></body>'),{headers:{'content-type':'text/html; charset=utf-8','x-content-type-options':'nosniff','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self' https://chatgpt.com"}});
 }};
-const page = String.raw`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>启知未来 · 协同备课工作台</title><style>
+const page = String.raw`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>启知未来 · 教师与支教团队的 AI 备课工作台</title><link rel="icon" href="/media/book.svg"><meta name="description" content="填写课题，编辑教案，制作可编辑 PPT。支持离线课堂、学生学习单和团队教研。"><meta property="og:image" content="https://qizhi-learning-lab.onrender.com/media/slide-1.png"><style>
 :root{
   --bg:#f8fafc;
   --surface:#ffffff;
@@ -206,6 +207,6 @@ if(active==='project')$('torque').onclick=()=>{const v=Object.fromEntries(['mass
 if(active==='library'){$('saveDoc').onclick=()=>{const title=$('docTitle').value.trim(),text=$('docText').value.trim(),source=$('docSource').value.trim();if(!title||!text||!source)return toast('请填写标题、来源和正文');if(text.length>50000||state.docs.length>=20)return toast('超出资料数量或长度限制');state.docs.push({id:crypto.randomUUID(),title:title.slice(0,120),text,source:source.slice(0,300)});log('添加课程资料',title);render();toast('资料已保存在当前浏览器')};$('txtFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>250000)return toast('文件过大，请分段导入');if(!/\.(txt|md)$/i.test(file.name))return toast('仅支持TXT或Markdown');$('docText').value=await file.text();$('docTitle').value=file.name};document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{state.docs=state.docs.filter(d=>d.id!==b.dataset.remove);persist();render()})}
 if(active==='records'){document.querySelectorAll('[data-task]').forEach(b=>b.onchange=()=>{state.tasks[Number(b.dataset.task)].done=b.checked;persist()});document.querySelectorAll('[data-delete-task]').forEach(b=>b.onclick=()=>{state.tasks.splice(Number(b.dataset.deleteTask),1);persist();render()});$('export').onclick=()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),...state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='qizhi-learning-records.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}
 }
-async function refreshModelStatus(){try{const r=await fetch('/api/status');if(!r.ok)throw Error();const s=await r.json();ready=s.configured===true;originalFilesAvailable=s.originalFiles===true;$('status').innerHTML='<i class="dot" style="background:'+(ready?'#0d9488':'#eab308')+'"></i>'+(ready?'使用我的 DeepSeek 额度':s.authenticated?'请绑定个人 DeepSeek 密钥':'AI 功能需登录并绑定密钥');if(!['account','settings','review'].includes(active))render();}catch{ready=false;$('status').textContent='连接检查失败 · 请刷新';}}
+async function refreshModelStatus(attempt=0){try{const r=await fetch('/api/status',{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error();const s=await r.json();ready=s.configured===true;originalFilesAvailable=s.originalFiles===true;$('status').innerHTML='<i class="dot" style="background:'+(ready?'#0d9488':'#eab308')+'"></i>'+(ready?'使用我的 DeepSeek 额度':s.authenticated?'请绑定个人 DeepSeek 密钥':'AI 功能需登录并绑定密钥');if(active==='prep'&&prepTab==='slides'&&!document.querySelector('#content :focus'))render();}catch{ready=false;$('status').textContent='云端连接中断 · 可在本机备课';if(attempt<3)setTimeout(()=>refreshModelStatus(attempt+1),6000*(attempt+1));}}
 
 </script></body></html>`;

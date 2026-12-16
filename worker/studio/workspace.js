@@ -1,0 +1,206 @@
+export function installStudio({showPack,pilot}){
+ const action=(id,text)=>'<button type="button" class="btn small" id="'+id+'">'+text+'</button>';
+ const options=classroomOptions();
+ let mode={},scope='',review=null,lastVersion='',offlineReady=false;
+ function scopeKey(){return lessonScope(T().brief)}
+ function modal(title,body,apply,fn){
+  const dialog=document.createElement('dialog');dialog.className='q-modal';
+  dialog.innerHTML='<h2>'+esc(title)+'</h2>'+body+'<div class="q-actions">'+(apply?button('qAccept',apply,true):'')+button('qCancel','关闭')+'</div><small id="qError" role="status"></small>';
+  document.body.appendChild(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+  dialog.querySelector('#qCancel').onclick=()=>dialog.close();
+  if(apply)dialog.querySelector('#qAccept').onclick=async e=>{
+   e.target.disabled=true;
+   try{await fn(dialog);dialog.close()}catch(err){dialog.querySelector('#qError').textContent=err.message}finally{e.target.disabled=false}
+  };
+  return dialog;
+ }
+ function mappedBrief(b){
+  const copy=clone(b);
+  const tag='【课堂配置】';
+  for(const [key,keys]of Object.entries({resources:['network','screen','supplies'],learners:['size','level'],context:['scene','experience']})){
+   const selected=keys.map(k=>mode[k]).filter(Boolean);
+   if(!selected.length)continue;
+   let original=(copy[key]||'').split(tag)[0].trim();
+   if(mode.screen&&key==='resources')original=original.replace(/无投影|有投影|仅黑板|没有投影仪/g,'');
+   if(mode.network&&key==='resources')original=original.replace(/网络稳定|弱网|无网络/g,'');
+   copy[key]=(original.replace(/^[，、；\s]+|[，、；\s]+$/g,'')+' '+tag+selected.join('、')).trim();
+  }
+  return copy;
+ }
+ function updateBrief(){
+  syncBrief();const b=mappedBrief(T().brief);
+  for(const key of ['resources','learners','context']){
+   const el=$('brief-'+key);if(el&&el.value!==b[key]){el.value=b[key];syncBrief({target:el})}
+  }
+ }
+ const reference=lessonReferenceContext;
+ lessonReferenceContext=function(b){
+  const history=Array.from(new Set([...(sameLessonScope(b,T().lessonBrief)?T().lesson?.reflection||[]:[]),...S().lessons.filter(x=>sameLessonScope(b,x.brief)).flatMap(x=>x.lesson.reflection||[])].filter(x=>x.startsWith('交接记录｜')))).slice(0,2);
+  return [matchContext(b),$('qUseNotes')?.checked&&history.length?'教师确认参考的历史记录，仅供调整活动：'+history.join('\n').slice(0,550):'',reference(b)].filter(Boolean).join('\n').slice(0,5000);
+ };
+ function sourceBox(){
+  const list=standardsFor(T().brief);
+  return '<details class="q-sub"><summary>科学课标线索 · '+list.length+' 条</summary><small>按学段与课题关键词检索，覆盖部分小学科学。请核对原文，不代表已达标。</small>'+list.map(x=>'<p>“'+esc(x.quote)+'”</p><a target="_blank" rel="noopener" href="'+x.url+'">'+x.ages+' · '+x.id+' · 第 '+x.page+' 页 ↗</a>').join('')+(list.length?'<p>教育部《义务教育科学课程标准（2022年版）》</p>':'<p>暂未命中，请补充对应教材或课标。</p>')+'</details>';
+ }
+ function envBox(){
+  if(scope!==scopeKey()){mode={};scope=scopeKey()}
+  return '<details class="q-sub" id="qConditions"><summary>选择课堂环境</summary>'+Object.entries(options).map(([k,[name,...values]])=>'<label>'+name+'<select class="input" data-mode-key="'+k+'"><option value="">按已填条件</option>'+values.map(x=>'<option '+(mode[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'<small>用于起草和在线生成。已有教案可先对比再应用。</small>'+action('qAdaptChosen','预览适配方案')+'</details>';
+ }
+ function confirmLesson(p,b,label){
+  if(generating)throw Error('请等待当前步骤完成');
+  validateClientLesson(p);
+  archiveCurrent();snapshot(label+'前');T().brief=clone(b);T().lessonBrief=clone(b);T().lesson=p;T().origin=label;T().version++;T().draft=null;T().job=null;
+  prepTab='preview';saveTeaching();render();toast('已保存，可在版本记录中恢复');
+ }
+ function adapt(selected){
+  syncBrief();const lesson=lessonForBrief();if(!lesson)return toast('请先完成教案');
+  if(T().draft||prepTab==='edit')return toast('请先保存编辑内容');
+  mode={...mode,...selected};
+  const next=adaptLesson(lesson,mode),b=mappedBrief(T().brief);
+  modal('课堂适配 · 修改前后','<p>'+esc(Object.values(mode).filter(Boolean).join(' · '))+'　保留教学目标和各环节时长。</p>'+next.changes.map(x=>'<div class="q-diff"><b>'+esc(sectionNames[x.label]||x.label)+'</b><br>原　'+esc(x.from)+'<br>改　'+esc(x.to)+'</div>').join('')+(next.changes.length?'':'<p>未识别出需要自动替换的内容，请核对课堂条件。</p>')+'<p>本机规则建议，请核对用语、材料与教学安全。</p>','应用并保存新版',()=>confirmLesson(next.lesson,b,'课堂条件适配'));
+ }
+ function compare(){
+  const versions=T().revisions.filter(x=>sameLessonScope(x.brief,T().lessonBrief));
+  if(!versions.length)return toast('本课还没有历史版本');
+  const panel=modal('对比本课历史版本','<select class="input">'+versions.map((x,i)=>'<option value="'+i+'">v'+Number(x.version)+'　'+esc(x.label)+'</option>').join('')+'</select><div data-diff></div>','恢复这一版',d=>{
+   const prev=versions[d.querySelector('select').value];confirmLesson(clone(prev.lesson),clone(prev.brief),'历史版本恢复')
+  });
+  const show=()=>{
+   const prev=versions[panel.querySelector('select').value].lesson;
+   const rows=l=>[l.title,...l.phases.map(x=>[x.name,x.minutes+' 分钟',x.teacher,x.student,x.check].join(' · ')),...Object.keys(sectionNames).map(k=>(l[k]||[]).join(' '))];
+   const a=rows(prev),b=rows(T().lesson);
+   panel.querySelector('[data-diff]').innerHTML=Array.from({length:Math.max(a.length,b.length)},(_,i)=>a[i]===b[i]?'':'<div class="q-diff">旧　'+esc(a[i]||'空')+'<br>现　'+esc(b[i]||'空')+'</div>').join('')||'<p>教案内容相同。</p>';
+  };panel.querySelector('select').onchange=show;show();
+ }
+ function handoff(){
+  const qs=['学生参与最好的环节','理解困难或常见误区','时间和材料的实际限制','下一次如何调整'];
+  const notes=T().lesson.reflection.filter(x=>x.startsWith('交接记录｜'));
+  modal('课后反思与交接','<p>仅记录课堂情况，请勿填写学生或教师身份。记录会写入教案，之后可手动分享给教研组。</p>'+notes.map(x=>'<p class="q-diff">'+esc(x)+'</p>').join('')+qs.map(q=>'<label>'+q+'<textarea rows="2" maxlength="200"></textarea></label>').join(''),'写入教案',d=>{
+   const text=[...d.querySelectorAll('textarea')].flatMap((x,i)=>x.value.trim()?[qs[i]+'：'+x.value.trim()]:[]).join('。');
+   if(!text)throw Error('请填写至少一条实际记录');
+   const p=clone(T().lesson);p.reflection.push('交接记录｜'+text);confirmLesson(p,T().lessonBrief,'课后交接');
+  });
+ }
+ function assess(p){
+  const list=diagnose(p,T().brief),n=list.filter(x=>x.ok).length;
+  const key=JSON.stringify(p);if(lastVersion!==key){review=null;lastVersion=key}
+  return '<section class="q-box"><h3>备课诊断　'+n+' / '+list.length+' 项通过</h3><progress max="'+list.length+'" value="'+n+'"></progress><small>依据教案结构、时间合计和关键词。结果仅提示可检查项，不能证明知识正确或学生已经掌握。</small>'+list.map(x=>'<p><b class="'+(x.ok?'q-pass':'q-warn')+'">'+(x.ok?'✓ ':'待查　')+x.name+'</b>　'+esc(x.detail)+'</p>').join('')+sourceBox()+'<div class="q-actions">'+action('qFixTime','按比例调整课时')+action('qAdjust','改为无投影')+action('qAudit','AI 复核教案')+'</div><small>复核会将当前教案文字发送至 DeepSeek，使用个人额度。请先删除个人信息。</small><div id="qResults">'+reviewBody()+'</div></section>';
+ }
+ function reviewBody(){return review?'<h3>语义复核 · 请核实</h3><p>'+esc(review.summary)+'</p>'+[...review.strengths,...review.risks].map(x=>'<p><b>'+esc(x.point)+'</b><br>原文　'+esc(x.evidence)+'<br>'+esc(x.suggestion||'')+'</p>').join(''):''}
+ qualityHtml=assess;
+ function fixTime(){
+  const p=clone(T().lesson),n=Number(T().brief.minutes),sum=p.phases.reduce((a,x)=>a+x.minutes,0);
+  if(n===sum)return toast('环节时长与课时已一致');
+  if(!Number.isInteger(n)||n<15||n>120||n<p.phases.length||sum<=0)return toast('请检查课时和环节数');
+  let left=n;
+  p.phases.forEach((x,i)=>{x.minutes=i===p.phases.length-1?left:Math.min(left-(p.phases.length-1-i),Math.max(1,Math.round(n*x.minutes/sum)));left-=x.minutes});
+  modal('调整课时',p.phases.map((x,i)=>'<p>'+esc(x.name)+'　'+T().lesson.phases[i].minutes+' → '+x.minutes+' 分钟</p>').join(''),'应用调整',()=>confirmLesson(p,T().brief,'课时调整'));
+ }
+ async function audit(){
+  if(!ready)return toast('请在我的空间绑定个人密钥');
+  const p=T().lesson,el=$('qAudit'),b={...T().brief};el.disabled=true;el.textContent='复核中…';
+  for(const k of ['learners','prior','resources'])if(!b[k])b[k]='待核对';
+  const documentText=[p.title,...p.objectives,...p.phases.flatMap(x=>[x.name,x.teacher,x.student,x.check]),...p.assessment].join('\n').slice(0,18000);
+  try{const r=await api('lesson/review',{brief:b,documentText});if(T().lesson===p){review=r.result;if($('qResults'))$('qResults').innerHTML=reviewBody()}}
+  catch(e){toast(e.message)}finally{el.disabled=false;el.textContent='AI 复核教案'}
+ }
+ async function ocr(file){
+  if(!file)return;
+  const state=$('qOcrMsg'),scopeAtStart=scopeKey();
+  let worker;
+  try{
+   if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>8e6)throw Error('请选择 8 MB 以内的 PNG、JPEG 或 WebP');
+   state.textContent='正在本机识别，首次使用需加载中文字库…';
+   if(!window.Tesseract)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/vendor/ocr.js';script.onload=resolve;script.onerror=reject;document.head.appendChild(script)});
+   worker=await window.Tesseract.createWorker('chi_sim',1,{workerPath:location.origin+'/vendor/ocr-worker.js',corePath:location.origin+'/vendor/ocr-core.wasm.js',langPath:location.origin+'/vendor',workerBlobURL:false});
+   const r=await worker.recognize(file);
+   if(!r.data.text.trim())throw Error('未识别到文字，请换一张清晰的图片');
+   if(scopeAtStart!==scopeKey()||!state.isConnected)return;
+   const d=modal('核对图片文字','<p>确认后作为本课参考材料，使用在线生成时会发送所选文字。</p><textarea rows="10" maxlength="3000"></textarea>','加入参考资料',dialog=>{
+    if(!T().brief.topic)throw Error('请先填写课题');
+    if(S().references.lesson.length>=3)throw Error('本课程参考资料已达 3 份');
+    const text=dialog.querySelector('textarea').value.trim();if(!text)throw Error('请填写参考内容');
+    S().references.lesson.push({scope:referenceTopic(T().brief),name:'图片文字.txt',text,style:''});saveTeaching();render()
+   });
+   d.querySelector('textarea').value=r.data.text.replace(/([\u3400-\u9fff]) +(?=[\u3400-\u9fff])/g,'$1').slice(0,3000);state.textContent='识别完成，请核对';
+  }catch(e){state.textContent=e.message||'识别失败，请联网重试'}finally{await worker?.terminate()}
+ }
+ const old=render;
+ render=function(){
+  old();
+  if(active==='home'&&offlineReady&&$('qOffline'))$('qOffline').textContent='本机备课已可离线使用';
+  if(active==='account'&&S().lessons.length){
+   $('content').insertAdjacentHTML('beforeend','<section class="q-box"><h3>本机备课记录</h3>'+S().lessons.map((x,i)=>'<div class="q-actions"><button class="btn small" data-archive="'+i+'">载入副本</button>'+esc(x.lesson.title)+' · '+esc(x.brief.grade)+' · v'+Number(x.version||1)+'</div>').join('')+'</section>');
+   document.querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>loadPackage(clone(S().lessons[b.dataset.archive]),'本机备课记录'));
+  }
+  if(active==='online'){
+   $('content').insertAdjacentHTML('beforeend','<section class="q-box"><h3>支教交接与试用</h3><p>在教案页写入课后记录，通过教研组分享。接手人载入副本后，可在再次生成时选择参考记录。</p>'+button('qPilot','下载匿名试用表与盲评指南')+'</section>');
+   bindId('qPilot',()=>pilot().catch(e=>toast(e.message)));
+  }
+  if(active==='memory'){
+   const has=rx=>S().preferences.some(x=>rx.test(x));
+   const conflicts=[[ /无投影|不用投影|仅用黑板/,/播放视频|必须投影/,'投影条件'],[/独立完成|禁止分组/,/分组讨论|合作优先/,'活动组织'],[/不布置作业/,/必须布置作业/,'课后任务']].filter(([a,b])=>has(a)&&has(b)).map(x=>x[2]);
+   if(conflicts.length)$('content').insertAdjacentHTML('afterbegin','<div class="s2-warn">以下偏好可能互相冲突，请对照原文核实：'+conflicts.join('、')+'</div>');
+   const categories=['分组|小组|讨论|合作','基础|分层|差异','实验|探究|实践','无投影|材料|设备|黑板','反馈|评价|提问'];
+   $('content').insertAdjacentHTML('afterbegin','<section class="q-box"><h3>教学偏好档案</h3><small>按已确认规则的关键词归类。只在你确认后用于生成。</small><div class="q-map">'+categories.map((k,i)=>'<div><b>'+['课堂组织','学情支持','教学方式','课堂资源','评价方式'][i]+'</b><p>'+esc(S().preferences.filter(x=>new RegExp(k).test(x)).join('。')||'未设置')+'</p></div>').join('')+'</div></section>');
+  }
+  if(active!=='prep'||!$('brief-topic'))return;
+  const stage=document.querySelector('.stagebar');
+  if(stage){
+   const selected=prepTab==='slides'?3:lessonForBrief()?2:jobForBrief()?.outline?1:0;
+   stage.querySelectorAll('span').forEach((el,i)=>{el.classList.toggle('done',i<=selected);el.setAttribute('aria-current',i===selected?'step':'false')});
+  }
+  const p=lessonForBrief();
+  const left=document.querySelector('.prepform');
+  left.querySelector('.brieffields').insertAdjacentHTML('afterend',envBox()+'<div id="qRefs">'+sourceBox()+'</div><details class="q-sub"><summary>图片文字识别</summary><input class="input" id="qOcr" type="file" accept="image/png,image/jpeg,image/webp"><small id="qOcrMsg">本机识别中文，确认后加入本课参考资料。</small></details><label class="q-sub"><input id="qUseNotes" type="checkbox"> 参考本课已保存的交接记录</label>');
+  $('qOcr').onchange=e=>ocr(e.target.files[0]);
+  left.querySelectorAll('[data-mode-key]').forEach(el=>el.onchange=()=>{mode[el.dataset.modeKey]=el.value});
+  for(const key of ['topic','grade','subject'])$('brief-'+key).addEventListener('input',()=>{$('qRefs').innerHTML=sourceBox();if(scope!==scopeKey()){scope=scopeKey()}});
+  $('generateLesson').addEventListener('click',updateBrief,{capture:true});
+  $('generateLesson').insertAdjacentHTML('beforebegin','<button class="btn" id="qQuick" '+(generating?'disabled':'')+'>本机起草 · 免登录</button>');
+  bindId('qQuick',()=>{
+   try{
+    updateBrief();checkBrief(T().brief);
+    if((T().lesson||T().job)&&!confirm('使用本机框架创建新草稿？现有完整教案将备份。'))return;
+    const b=cleanLessonBrief(),t=templateCatalog.find(x=>[x.title,x.title.split('：')[0]].includes(b.topic.replace(/[？?。]/g,''))&&x.subject===b.subject&&b.minutes===40);
+    const isFloat=b.subject==='科学'&&['物体的沉与浮','沉与浮'].includes(b.topic)&&b.minutes===40;
+    if(isFloat&&!b.resources)b.resources=exampleBrief.resources;
+    if(t&&!b.resources)b.resources=t.materials;
+    const initial=isFloat?clone(sample):t?templateLesson(t):quickLesson(b);
+    confirmLesson(adaptLesson(initial,mode).lesson,b,t||isFloat?'本机原创模板':'本机通用框架 · 请补充教材案例');
+   }catch(e){toast(e.message)}
+  });
+  bindId('qAdaptChosen',()=>adapt({}));
+  if(!p||generating)return;
+  const tabs=document.querySelector('.preptabs');
+  if(!tabs)return;
+  const move=()=>{if(window.innerWidth<850)tabs.scrollIntoView({block:'start'})};
+  if(window.innerWidth<850){
+   const jump=document.createElement('button');jump.className='btn primary';jump.textContent='查看教案与课件 ↓';jump.onclick=move;
+   document.querySelector('.stagebar')?.after(jump);
+  }
+  if(prepTab==='preview'){
+   tabs.insertAdjacentHTML('afterend','<div class="q-tools">'+button('qPack','下载教学包',true)+action('qSimple','切换无设备课堂')+action('qCompare','版本对比')+action('qHandoff','课后交接')+'</div>');
+   const page=document.querySelector('.lessonpage');
+   if(page){
+    const sections=[...page.querySelectorAll('.lessonsection')];sections.forEach((s,i)=>s.id='q-section-'+i);
+    left.insertAdjacentHTML('beforeend','<details class="q-sub"><summary>教案目录</summary>'+sections.map((s,i)=>'<p><a href="#q-section-'+i+'">'+esc(s.querySelector('h3')?.textContent||'环节')+'</a></p>').join('')+'</details>');
+    const wrapper=document.createElement('div');wrapper.className='q-split';page.before(wrapper);wrapper.append(page);
+    const diagnostics=diagnose(p,T().brief);
+    wrapper.insertAdjacentHTML('beforeend','<aside class="q-box"><h3>教学助手</h3><p>备课检查　'+diagnostics.filter(x=>x.ok).length+' / 8</p>'+diagnostics.filter(x=>!x.ok).map(x=>'<p>'+esc(x.detail)+'</p>').join('')+'<div class="q-actions">'+action('qInspect','查看诊断')+action('qDiscuss','问问 AI')+'</div>'+sourceBox()+'<small>教学环节可单独修改，保存后可对比版本。</small>'+p.phases.map((x,i)=>'<p><button class="btn small" data-phase-edit="'+i+'">'+esc(x.name)+'　编辑</button></p>').join('')+'</aside>');
+    wrapper.querySelectorAll('[data-phase-edit]').forEach(btn=>btn.onclick=()=>{
+     const i=Number(btn.dataset.phaseEdit),x=p.phases[i];
+     modal(x.name,['教师行动','学生活动','检查依据'].map((title,j)=>'<label>'+title+'<textarea maxlength="1500" rows="3">'+esc(x[['teacher','student','check'][j]])+'</textarea></label>').join(''),'仅保存此环节',d=>{
+      const next=clone(p);[...d.querySelectorAll('textarea')].forEach((a,j)=>next.phases[i][['teacher','student','check'][j]]=a.value.trim());confirmLesson(next,T().lessonBrief,'局部编辑')
+     })
+    });
+    bindId('qInspect',()=>document.querySelector('[data-preptab="quality"]').click());
+    bindId('qDiscuss',()=>document.querySelector('[data-preptab="dialogue"]').click());
+   }
+   bindId('qPack',showPack);bindId('qSimple',()=>adapt({network:'无网络',screen:'仅黑板'}));bindId('qCompare',compare);bindId('qHandoff',handoff);
+  }
+  bindId('qFixTime',fixTime);bindId('qAdjust',()=>adapt({network:'无网络',screen:'仅黑板'}));bindId('qAudit',audit);
+ };
+ if('serviceWorker'in navigator&&location.pathname==='/')navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offlineReady=true;if($('qOffline'))$('qOffline').textContent='本机备课已可离线使用'}).catch(()=>{});
+ window.addEventListener('online',()=>refreshModelStatus());
+}

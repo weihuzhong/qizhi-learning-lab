@@ -6,7 +6,7 @@ export const studioStyles=String.raw`<style>
 @media(max-width:1050px){.s2-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.s2-discussion{grid-column:auto}.s2-grid{grid-template-columns:1fr}.s2-heading h1{font-size:25px}.studio2-banner{padding:22px}.studio2-banner h2{font-size:23px}.s2-flow{padding:18px}.s2-row{grid-template-columns:minmax(0,1fr) 65px}.s2-row input:last-child{grid-column:1/-1}.s2-card{padding:18px}}
 @media print{.s2-flow,.s2-toolbar,.s2-reminder{display:none!important}}
 .deck-canvas{position:relative;aspect-ratio:16/9;container-type:inline-size;overflow:hidden;border-radius:8px;box-shadow:0 12px 32px #20203012}.deck-canvas>div,.deck-canvas>img{position:absolute;margin:0;white-space:pre-wrap;line-height:1.08;object-fit:fill;font-family:"Microsoft YaHei",sans-serif}.deck-canvas>img{max-height:none!important;max-width:none!important}.deck-canvas>div{overflow:hidden;box-sizing:border-box}
-.lesson-scope-changed>:not(#lessonScopeNotice){display:none}
+.lesson-workspace #lessonScopeNotice[hidden]{display:none!important}.lesson-scope-changed>:not(#lessonScopeNotice){display:none}
 </style>`;
 export const studioClient='\n'+[lessonChecks,scheduleConflicts,allocateSchedule,reviewLesson,templateLesson].map(f=>f.toString()).join('\n')+'\nconst templateCatalog='+JSON.stringify(templateCatalog)+';\n'+String.raw`
 const studioVersion='studio-2.0.1';
@@ -127,7 +127,7 @@ function bindStudio(){
   Object.assign(T(),{brief:emptyBrief(),briefEdits:[],lesson:null,lessonBrief:null,draft:null,baseline:null,job:null,slideIndex:0});
   editing=false;prepTab='preview';saveTeaching();render();$('brief-topic')?.focus();
  });
- const g=$('generateLesson');if(g){g.textContent=generating?'正在完成当前步骤…':'生成当前课题大纲';g.disabled=generating;g.onclick=generate;}
+ const g=$('generateLesson');if(g){g.textContent=generating?'正在完成当前步骤…':'AI 生成课题大纲';g.disabled=generating;g.onclick=generate;}
  const hint=document.querySelector('.extra-conditions summary small');if(hint)hint.textContent='选填';
  if(generating)document.querySelectorAll('[id^="brief-"]').forEach(el=>el.disabled=true);
  document.querySelectorAll('[data-outline], [id^="outline-"]').forEach(el=>el.oninput=captureOutline);if($('outlineTitle'))$('outlineTitle').oninput=captureOutline;

@@ -12,8 +12,10 @@
     "@jvmr/pptx-to-html": "1.1.2",
     "@netlify/blobs": "11.1.7",
     "@supabase/supabase-js": "2.119.0",
+    "@tesseract.js-data/chi_sim": "1.0.0",
     "docx-preview": "0.4.1",
-    "fflate": "0.8.3"
+    "fflate": "0.8.3",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@xmldom/xmldom": "0.9.12",
