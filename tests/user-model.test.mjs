@@ -130,7 +130,7 @@ test('sponsored lesson requires explicit opt-in and atomically reserves one non-
  const cloudStore=new Store(),pptStore=new Store();
  let calls=0;
  const fetcher=async()=>{calls++;return new Response(null,{status:503})};
- const brief={topic:'纸桥为什么能承重',grade:'五年级',subject:'科学',minutes:40};
+ const brief={topic:'模型设计与制作',grade:'五年级',subject:'科学',minutes:40};
  const opts={cloudStore,pptStore,fetcher,vaultSecret};
  const api=createAppApi({...opts,sponsoredTrial:{key:keyA,limit:1}});
  const a=await register(api,'trial-a'),b=await register(api,'trial-b');
@@ -144,7 +144,7 @@ test('sponsored lesson requires explicit opt-in and atomically reserves one non-
 
 test('trial only sends the limited lesson, never raw context or personal credentials',async()=>{
  const cloudStore=new Store(),pptStore=new Store();
- const template=templateCatalog.find(t=>t.id==='science'),lesson=templateLesson(template);
+ const template={title:'模型设计与制作',subject:'科学',grade:'小学五年级'},lesson={...templateLesson(templateCatalog.find(t=>t.id==='craft')),title:template.title};
  const fetcher=async(url,options)=>{
   assert.equal(url,'https://api.deepseek.com/chat/completions');
   assert.equal(options.headers.authorization,'Bearer '+keyB);

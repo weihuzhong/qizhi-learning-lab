@@ -6,7 +6,7 @@ export function validateScene(p){
  let chars=0,titles=0;for(const e of p.elements){if(!['text','rect','ellipse','line','image'].includes(e.type))throw Error('包含不支持的元素');for(const k of ['x','y','w','h'])if(typeof e[k]!=='number'||!Number.isFinite(e[k])||e[k]<0)throw Error('元素尺寸无效');if(e.x+e.w>13.334||e.y+e.h>7.501||e.w===0&&e.h===0)throw Error('元素超出幻灯片边界');
  if(e.type==='text'){if(typeof e.text!=='string'||e.text.length>650||!Number.isFinite(e.size)||e.size<16||e.size>64||!/^([0-9a-f]{6})$/i.test(e.color||''))throw Error('文字字号、长度或颜色无效');chars+=e.text.length;if(e.role==='title'){titles++;if(e.size<28)throw Error('页标题至少28pt');}if(e.w<.4||e.h<.2)throw Error('文字区域太小');
  const lines=e.text.split('\n').reduce((n,s)=>n+Math.max(1,Math.ceil(Array.from(s).reduce((a,c)=>a+(/[\u0000-\u00ff]/.test(c)?.55:1),0)*e.size/72/e.w)),0);if(lines*e.size/72*1.05>e.h+.16)throw Error('文字可能溢出，请缩短文案或扩大区域');
- }else if(e.type==='image'){if(!['classroom','bridge','custom'].includes(e.asset))throw Error('图片来源不在允许列表');}
+ }else if(e.type==='image'){if(!['classroom','custom'].includes(e.asset))throw Error('图片来源不在允许列表');}
  else{for(const k of ['fill','stroke'])if(e[k]!==undefined&&!/^([0-9a-f]{6})$/i.test(e[k]))throw Error('图形颜色无效');}
  }if(chars>850||titles!==1)throw Error('每页须有且仅有一个标题，正文请精简');
  const texts=p.elements.filter(e=>e.type==='text');for(let i=0;i<texts.length;i++)for(let j=0;j<i;j++){const a=texts[i],b=texts[j],area=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));if(area>.12&&area/Math.min(a.w*a.h,b.w*b.h)>.12)throw Error('文字区域发生明显重叠');}

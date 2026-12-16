@@ -52,7 +52,7 @@ export function installDeck(){
  }
  function compose(d,n){
   const page=d.pages[n],t=themes[d.theme]||themes[0];
-  const photo=images[n]||(!n&&/纸桥/.test(T().lesson.title)?'/media/paper-bridge.jpg':null);
+  const photo=images[n];
   return classroomScene(page,n,d.pages.length,t,photo);
  }
  function issues(scene){

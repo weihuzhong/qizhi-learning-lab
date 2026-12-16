@@ -15,9 +15,7 @@ export function installPacks(pptBlob){
   const unplug=adaptLesson(p,{screen:'仅黑板',network:'无网络',supplies:'共用一套材料'}).lesson;
   const refs=standardsFor(T().brief);
   const seq=classroomSequence(p,T().lessonBrief||T().brief);
-  const records=seq?.some(x=>x.art==='data')?[
-   ['纸桥承重记录 · 塌前稳稳托住的积木块数','桥面　　　　　 第一次（块）　　 第二次（块）','平纸　　　　　 __________　　　__________','折扇形纸　　　 __________　　　__________','两次是否一致？请保留异常记录，并写下可能的原因。',space]
-  ]:seq?.some(x=>x.art==='water')?[
+  const records=seq?.some(x=>x.art==='water')?[
    ['松手后观察并记录','物体　　　　　我的预测　　　　　实际观察',...['木块','石块','实心橡皮泥','船形橡皮泥'].map(name=>name.padEnd(6,'　')+'__________　　　 __________')]
   ]:[];
   return {

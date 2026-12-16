@@ -14,9 +14,9 @@ function deck(count,{orphan=false,missing=false,repeated=false,reverse=false,ext
  if(orphan)files['ppt/slides/slide99.xml']=strToU8('<p:sld/>');return zipSync(files);
 }
 test('PPTMaster handoff includes complete lesson, fixed page count, actual skill execution and human gates',()=>{
- const text=pptMasterTask({lesson:{title:'纸桥',phases:[{name:'实验',minutes:20}]},brief:{grade:'五年级'},count:10,id:'request-test'});
- for(const snippet of ['DeepSeek Harness','ppt-master','pn1024/dsh-ppt-master','10 页','人工确认门','visual review','request-test','纸桥'])assert(text.includes(snippet));
- assert.throws(()=>pptMasterTask({lesson:{title:'纸桥',phases:[]},count:1}));
+ const text=pptMasterTask({lesson:{title:'材料',phases:[{name:'实验',minutes:20}]},brief:{grade:'五年级'},count:10,id:'request-test'});
+ for(const snippet of ['DeepSeek Harness','ppt-master','pn1024/dsh-ppt-master','10 页','人工确认门','visual review','request-test','材料'])assert(text.includes(snippet));
+ assert.throws(()=>pptMasterTask({lesson:{title:'材料',phases:[]},count:1}));
  assert.throws(()=>pptMasterTask({lesson:null,count:10}));
 });
 test('checks presentation order and actual count, ignores orphan XML slides',()=>{

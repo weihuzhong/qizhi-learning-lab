@@ -71,7 +71,6 @@ const assets = new Map([
   ['/vendor/office-preview.js', ['vendor/office-preview.js', 'text/javascript; charset=utf-8']],
   ['/office-preview.html', ['office-preview.html', 'text/html; charset=utf-8']],
   ['/media/classroom-cover.jpg', ['media/classroom-cover.jpg', 'image/jpeg']],
-  ['/media/paper-bridge.jpg', ['media/paper-bridge.jpg', 'image/jpeg']],
 ]);
 for (const [path, [file, type]] of assets) {
   assets.set(path, [await readFile(new URL('../public/' + file, import.meta.url)), type]);

@@ -1,6 +1,5 @@
 export const extras = [
- ['pilot.zip','application/zip'],['book.svg','image/svg+xml'],['bridge.pptx','application/vnd.openxmlformats-officedocument.presentationml.presentation'],
- ...Array.from({length:8},(_,i)=>['slide-'+(i+1)+'.png','image/png'])
+ ['pilot.zip','application/zip'],['book.svg','image/svg+xml']
 ].map(([name,type])=>['media/'+name,type,'worker/media/'+name]);
 for(const [name,source,type='text/javascript; charset=utf-8'] of [
  ['ocr.js','tesseract.js/dist/tesseract.min.js'],['ocr-worker.js','tesseract.js/dist/worker.min.js'],

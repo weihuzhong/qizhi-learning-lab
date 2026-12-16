@@ -19,7 +19,6 @@ await writeFile('public/vendor/zip.js',vendors['/vendor/zip.js']);
 await mkdir('public/media',{recursive:true});
 await copyFile('worker/media/classroom-cover.jpg','public/media/classroom-cover.jpg');
 
-await copyFile('worker/media/paper-bridge.jpg','public/media/paper-bridge.jpg');
 
 await build({entryPoints:['worker/office-preview-frame.js'],outfile:'public/vendor/office-preview.js',bundle:true,minify:true,format:'iife',legalComments:'eof'});
 await copyFile('worker/office-preview.html','public/office-preview.html');
@@ -27,7 +26,7 @@ await copyFile('worker/office-preview.html','public/office-preview.html');
 import {extras} from '../worker/studio/files.js';
 import {createHash} from 'node:crypto';
 for(const [file,,source] of extras)await copyFile(source,'public/'+file);
-const shell=['/','/vendor/pptx.js','/vendor/docx.js','/vendor/zip.js','/media/paper-bridge.jpg','/media/classroom-cover.jpg',...extras.filter(([file])=>file.startsWith('media/')).map(([file])=>'/'+file)];
+const shell=['/','/vendor/pptx.js','/vendor/docx.js','/vendor/zip.js','/media/classroom-cover.jpg',...extras.filter(([file])=>file.startsWith('media/')).map(([file])=>'/'+file)];
 const digest=createHash('sha256');
 for(const route of shell)digest.update(await readFile('public'+(route==='/'?'/index.html':route)));
 const sw=await readFile('worker/studio/offline.js','utf8');
