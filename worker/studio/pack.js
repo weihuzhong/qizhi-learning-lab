@@ -14,8 +14,14 @@ export function installPacks(pptBlob){
   const group=[['小组与日期','小组 ____________　　 日期 ____________']];
   const unplug=adaptLesson(p,{screen:'仅黑板',network:'无网络',supplies:'共用一套材料'}).lesson;
   const refs=standardsFor(T().brief);
+  const seq=classroomSequence(p,T().lessonBrief||T().brief);
+  const records=seq?.some(x=>x.art==='data')?[
+   ['纸桥承重记录 · 塌前稳稳托住的积木块数','桥面　　　　　 第一次（块）　　 第二次（块）','平纸　　　　　 __________　　　__________','折扇形纸　　　 __________　　　__________','两次是否一致？请保留异常记录，并写下可能的原因。',space]
+  ]:seq?.some(x=>x.art==='water')?[
+   ['松手后观察并记录','物体　　　　　我的预测　　　　　实际观察',...['木块','石块','实心橡皮泥','船形橡皮泥'].map(name=>name.padEnd(6,'　')+'__________　　　 __________')]
+  ]:[];
   return {
-   '学生学习单':[...group,...p.phases.map((x,i)=>[(i+1)+'　'+x.name,x.student,space]),['我改变想法的依据',space]],
+   '学生学习单':[...group,...records,...p.phases.map((x,i)=>[(i+1)+'　'+x.name,seq?.[i+2]?.body||x.student,space]),['我改变想法的依据',space]],
    '分层练习':[...group,['基础题','用自己的话解释今天的核心问题。',...p.objectives,space],['应用题',p.phases.at(-1).teacher.match(/[“「]([^”」]*？)[”」]/)?.[1]||'结合本课的例子完成下面的任务。',p.phases.at(-1).student,space],['挑战题',...p.homework,'改变一个条件，原来的判断还成立吗？写下理由。',space]],
    '教师评价与参考答案':[['基础题参考要点',...p.keypoints],['应用题参考依据',p.phases.at(-1).check],['挑战题评价','能说明新条件、给出例子并解释结论的适用范围。'],...p.phases.map(x=>[x.name,x.check,'□ 已达到　　□ 需支持　　观察记录 _____________________']),['课末评价',...p.assessment]],
    '板书设计':[['左区　课题与目标',p.title,...p.objectives],['中区　活动与证据',...p.board],['右区　归纳与追问',...p.keypoints,'学生问题 _____________________________________']],

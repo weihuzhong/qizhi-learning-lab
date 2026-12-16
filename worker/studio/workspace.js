@@ -194,8 +194,9 @@ export function installStudio({showPack,pilot}){
     const isFloat=b.subject==='科学'&&['物体的沉与浮','沉与浮'].includes(b.topic)&&b.minutes===40;
     if(isFloat&&!b.resources)b.resources=exampleBrief.resources;
     if(t&&!b.resources)b.resources=t.materials;
-    const initial=isFloat?clone(sample):t?templateLesson(t):quickLesson(b);
-    confirmLesson(adaptLesson(initial,mode).lesson,b,t||isFloat?'本机原创模板':'本机通用框架 · 请补充教材案例');
+    const fraction=fractionLesson(b);
+    const initial=isFloat?clone(sample):t?templateLesson(t):fraction||quickLesson(b);
+    confirmLesson(adaptLesson(initial,mode).lesson,b,t||isFloat||fraction?'本机原创模板':'本机通用框架 · 请补充教材案例');
    }catch(e){toast(e.message)}
   });
   bindId('qAdaptChosen',()=>adapt({}));

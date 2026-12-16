@@ -16,7 +16,7 @@ export async function buildPortable(){
  const offlineMedia=${JSON.stringify(data)};
  const nativeFetch=window.fetch.bind(window);
  window.fetch=async (path,options)=>{if(typeof path==='string'&&Object.hasOwn(offlineMedia,path))return nativeFetch(offlineMedia[path]);throw Error('离线版只提供本机备课和导出')};
- </script><style>#qOnline,#qRewrite,#generateLesson,[data-route=account],[data-route=online],[data-qnav=online],[data-preptab=dialogue],#qDiscuss,#qAudit,#qOcr,#qDownloadOffline{display:none!important}</style>`)
+ </script><style>#qOnline,#qDesignPanel,#qRewrite,#generateLesson,[data-route=account],[data-route=online],[data-qnav=online],[data-preptab=dialogue],#qDiscuss,#qAudit,#qOcr,#qDownloadOffline{display:none!important}</style>`)
  .replaceAll('src="/media/book.svg"','src="'+data['/media/book.svg']+'"')
  .replace('href="/media/book.svg"','href="'+data['/media/book.svg']+'"')
  .replace('href="/media/bridge.pptx"','href="'+data['/media/bridge.pptx']+'"')

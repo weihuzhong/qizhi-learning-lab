@@ -80,6 +80,13 @@ html[data-mode=dark] .q-box .q-pass{color:#7ce4c5}html[data-mode=dark] .q-box .q
 .q-box progress{width:100%;accent-color:#168360}
 .q-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .q-diff{white-space:pre-wrap;font-size:14px;overflow-wrap:anywhere;padding:12px;background:var(--bg);margin:8px 0}
+.q-projector[open]{position:fixed;inset:0;margin:0;border:0;background:#101716;max-width:none;max-height:none;width:100vw;height:100dvh;padding:0;display:grid;place-content:center;gap:12px}
+.q-projector .q-mini{width:min(100vw,calc((100dvh - 72px)*16/9));cursor:pointer}
+.q-projector .q-controls{display:flex;gap:12px;justify-content:center}
+.q-projector button{background:#263933;color:white;font-size:15px;padding:8px 15px;border-radius:8px;border:none;cursor:pointer}
+.q-projector button:disabled{opacity:.4}
+#qDesignResult details{border-bottom:1px solid #c7dacf;padding:10px 0}#qDesignResult summary{cursor:pointer}
+#qDesignPanel{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .q-mini{position:relative;aspect-ratio:16/9;width:100%;container-type:inline-size;overflow:hidden;isolation:isolate}
 .q-mini>*{position:absolute;white-space:pre-wrap;overflow:hidden;line-height:1.24;overflow-wrap:anywhere;margin:0}
 .q-mini img{object-fit:cover}

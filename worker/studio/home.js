@@ -3,6 +3,7 @@ export function installHome(){
  const cards=[
  ['science','小学科学','纸桥为什么能承重？','预测、折叠、测试，用两组记录解释纸桥的变化。','#dcefe3',0],
  ['reading','语文阅读','用文本证据理解人物','从故事里的对话和动作出发，讲清自己的判断。','#f9eacb',1],
+ ['math','小学数学','分数的初步认识','同样长的纸带，为什么分的份数越多，每份反而越短？','#ffefd9',4],
  ['meeting','主题班会','让每个人都有声音','练习轮流表达，让每一位同学都有发言的机会。','#e4eafa',2],
  ['float','小学科学','物体的沉与浮','改变同一块橡皮泥的形状，观察并修正猜想。','#dceef4',3],
  ['craft','劳动实践','一张纸的实用书签','用折纸设计一枚不会掉落的书签。','#fde6df',1],
@@ -14,6 +15,7 @@ export function installHome(){
    '<g transform="rotate(-12 60 55)"><path d="M9 28h102v57H9z" fill="#974424"/><path d="M14 18q24-3 46 11 22-14 46-11v58q-21-3-46 8-23-12-46-8" fill="#fffdf4"/><path d="M60 29v55M24 35l26 5M24 46l26 5M24 57l26 5M70 40l26-5M70 52l26-5" fill="none" stroke="#bf8a58" stroke-width="2.5"/><path d="M78 22l12-3v26l-6-4-6 6" fill="#ec7650"/></g>',
    '<path d="M8 35q0-20 28-20h22q23 0 23 20v7q0 21-23 21H39L20 76V60Q8 55 8 35" fill="#526aa0"/><path d="M46 60q0-19 22-19h26q20 0 20 19t-15 19v14L82 81H68Q46 81 46 60" fill="#fff"/><g fill="#51699c"><circle cx="67" cy="61" r="4"/><circle cx="81" cy="61" r="4"/><circle cx="95" cy="61" r="4"/></g><path stroke="#fff" stroke-width="4" d="M24 34h35m-35 10h14"/>',
    '<path d="M7 52h106L91 74H30z" fill="#e79641"/><path d="M59 6v41H22z" fill="#247990"/><path d="M65 19v28h31z" fill="#fff"/><path d="M3 76q14-12 28 0t28 0 28 0 28 0" stroke="#408fa3" stroke-width="6" fill="none"/>'
+   ,'<path fill="#fffcf1" d="M6 22h108v20H6zM6 54h108v20H6z"/><path fill="#d88635" d="M6 22h54v20H6zM6 54h27v20H6z"/><path d="M6 22h108v20H6zM6 54h108v20H6zM60 22v20M33 54v20M60 54v20M87 54v20" stroke="#7b4a27" fill="none" stroke-width="2"/>'
   ];
   return '<svg viewBox="0 0 120 100" aria-hidden="true">'+art[i]+'</svg>';
  }
@@ -33,6 +35,10 @@ export function installHome(){
  function sampleLesson(id){
   if(generating)return toast('请等待当前生成步骤完成');
   if(T().job&&!T().job.complete&&!confirm('将结束尚未完成的大纲，继续载入示例吗？'))return;
+  if(id==='math'){
+   const brief={...emptyBrief(),topic:'分数的初步认识',grade:'小学三年级',subject:'数学',minutes:40,resources:'同样长的纸带、铅笔和直尺'};
+   return loadPackage({brief,lesson:fractionLesson(brief)},'原创教学示例');
+  }
   if(id==='float')return loadPackage({brief:clone(exampleBrief),lesson:clone(sample)},'教学示例 · 待教师核对');
   const t=templateCatalog.find(x=>x.id===id);
   if(!t)return;
@@ -90,7 +96,7 @@ export function installHome(){
      if((T().job&&!T().job.complete||T().brief.topic||T().lesson)&&!confirm('开始新课题？现有完整教案将备份，未完成的草稿会关闭。'))return;
      archiveCurrent();snapshot('新建课题前');
      const match=templateCatalog.find(x=>x.title===v.replace(/[？?。]/g,''));
-     const defaults=match?{grade:match.grade,subject:match.subject}:['物体的沉与浮','沉与浮'].includes(v)?{grade:exampleBrief.grade,subject:'科学'}:{};
+     const defaults=match?{grade:match.grade,subject:match.subject}:['物体的沉与浮','沉与浮'].includes(v)?{grade:exampleBrief.grade,subject:'科学'}:fractionLesson({topic:v,subject:'数学',minutes:40})?{grade:'小学三年级',subject:'数学'}:{};
      Object.assign(T(),{brief:{...emptyBrief(),...defaults,topic:v},briefEdits:[],lesson:null,lessonBrief:null,draft:null,baseline:null,job:null,slideIndex:0});
      editing=false;prepTab='preview';saveTeaching();topic='';
     }

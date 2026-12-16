@@ -6,3 +6,13 @@
 - `paper-bridge.jpg`：两摞等高书本支承一张折扇形白纸，中间轻放木块，暖白桌面，三分之四视角，无文字。作为纸桥课堂观察示意，不能代表真实实验或实测承载能力。
 
 实际PPT中的标题、正文、页码保持原生可编辑文字，图片本身为栅格素材。
+
+## 课堂设计参考
+
+- [Harvard CS50 第 0 讲，第 40 至 51 页](https://cdn.cs50.net/2024/fall/lectures/0/lecture0.pdf#page=40) 逐步改变数字表示，位置保持稳定。本站将这个方法用于纸带对齐、比较和再涂一格。
+- [Harvard CS50 第 3 讲，第 12 至 19 页](https://cdn.cs50.net/2024/fall/lectures/3/lecture3.pdf#page=12) 通过遮挡和标记逐步交代搜索问题。本站用问题页、空表和讲解页分开呈现预测与证据。
+- [香港教育局小学数学第二学习阶段](https://www.edb.gov.hk/tc/curriculum-development/kla/ma/res/pri/ks2.html) 的 4M2 平方厘米用不同的方格量同一图形，5N3 分数乘法安排丝带等分和工作纸。本站借鉴先操作、再对照、说出依据的做法，另写了适合初识分数的纸带活动。
+
+上述资料仅用于分析教学方法，未将原课件分发或交给模型训练。课堂规则由模型请求时的教学提示、示例、结构化输出与复核实现。模型不可用时，本机模板按确定的版式和内容导出。通用框架须补充真实课堂材料。
+
+首页的 bridge.pptx 由本机制作导出。slide-1.png 至 slide-8.png 由该文件经 LibreOffice 转换为 PDF 后按 800 像素宽生成。修改课例后应一并更新。PPT 服务单独从 main 分支发布，classroom-scenes.js 和该服务的 classroom-scenes.mjs 需同步验证。

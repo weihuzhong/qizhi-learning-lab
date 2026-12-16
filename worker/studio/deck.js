@@ -1,18 +1,36 @@
+import {classroomSequence,classroomScene} from './classroom-scenes.js';
 export function lessonPages(p,b){
+ const sequence=classroomSequence(p,b);
+ if(sequence)return sequence;
+ const topic=p.title.replace(/[？?。]$/,'');
+ const examples={
+ '让每个人都有声音：合作班会':['小禾才说了一半，两名同学就抢着说自己的点子。\n到最后，小禾的想法有人能复述吗？','一个人说个不停，另一个人一直没开口。\n你观察到了什么？先不评价谁对谁错。','规则甲　大家要合作。\n规则乙　每人先说 30 秒，下一位先复述。','设计一种课间安静游戏。\n分好主持、计时、记录和观察的角色。\n按规则试一轮，记下被漏掉的想法。','哪一步让人没机会说话？\n改两条约定，写清什么时候、谁来做、怎么检查。','有人想写下来，暂时不想发言。\n下次讨论你会怎么做，才能让大家听到他的想法？'],
+ '一张纸的实用书签':['书一合上，纸条就从书里滑出来了。\n怎样让它留在原来那一页？','合上书，轻轻翻两页。\n怎样判断一枚书签好不好用？','方纸对角折成三角形，顶角朝上。\n把上层顶角折向底边中点，形成口袋。\n左右两角折向顶点，再把尖角塞入口袋。','套住书页的一角。\n合书，再轻翻两页。\n检查书签是否掉落、书页是否压皱。','我发现____，所以我调整了____。\n再用同一本书、同样的动作试一次。','哪一个改动最有效？拿两次测试作比较。\n收好纸屑和剩余材料。'],
+ '设计一张友好的校园导览图':['第一次来学校，想从校门走到饮水处。\n一张有用的图至少要告诉你什么？','画出起点和终点。\n沿途哪个路口最需要一个提示？','一张图用水滴表示饮水处。\n另一张图有三个水滴，却没有图例。','画出一条公共区域路线，标好方向。\n交换地图，只看图说出走法。\n在纸上圈出第一次犹豫的地方。','在哪里迷了路？\n只改一处提示，再让一位同伴试读。','这张图是给谁看的？\n指出一处改动，说说它解决了什么问题。'],
+ '遇到陌生请求，怎样保护自己':['虚构故事里，有熟人让小安独自去偏僻处拿礼物，还说要保密。\n只谈故事，可以选择旁听。','哪些话让你觉得不安心？\n在故事里圈出来，不用分享自己的经历。','可以和同学一起帮忙搬书，也能先问老师。\n必须单独离开，还不能告诉家长。','可以说“不，我要先告诉老师”。\n离开，走到安全、有人的地方。\n向可信任的成年人求助，也可以写下来。','如果第一个大人没有回应，接下来可以找谁？\n写下两条求助途径。','熟人要你保密，跟他离开学校。\n画出或写出两步保护自己的行动。']
+ };
+ const ex=p.sources?.some(s=>s.includes('原创教学框架'))&&aSource(p)?examples[p.title]:null;
+ function aSource(lesson){return lesson.phases.length===5&&/熟人要求小安|抢话和沉默|普通纸条易滑落|来访者找饮水处/.test(lesson.phases[0].teacher)}
+ const board=(p.board||[]).find(s=>/[？?]$/.test(s))?.replace(/^核心问题[：:]/,'');
+ const opening=ex?.[0]||board||p.objectives[0]?.replace(/^学生能|^能够|^能(?=[^量源力])/,'')||topic;
  const base=[
-  [p.title,b.grade+' · '+b.subject+'\n'+b.minutes+' 分钟',p.preparation.join('\n'),'封面'],
-  ['今天的目标',p.objectives.join('\n'),p.keypoints.join('\n'),'要点'],
-  ...p.phases.map(x=>{
-   const question=x.teacher.match(/[“「]([^”」]*？)[”」]/)?.[1];
-   const type=question?'提问':/对照|比较|区分/.test(x.name)?'对照':/操作|实验|步骤|制作|测试/.test(x.name)?'步骤':/提问|交流|讨论|导入|猜想|预测/.test(x.name)?'提问':'要点';
-   let body=question||x.student;
-   if(/保持两端距离、纸张大小/.test(x.teacher))body='保持不变：两端距离、纸张大小和积木规格。\n只改变：纸张的折法。';
-   if(/平纸、折扇形纸/.test(x.teacher))body='分别测试平纸和折扇形纸。\n逐个轻放积木，注意掉落。\n重复两次，记录结果和倒塌条件。';
-   return [x.name,body,[x.teacher,x.student,'观察依据　'+x.check].join('\n'),type];
+  [topic,b.grade+' · '+b.subject+'\n'+b.minutes+' 分钟',p.preparation.join('\n'),'封面'],
+  [ex?'先看一个情境':board?'从这个问题出发':'今天试着做到',opening,[...p.objectives,...p.keypoints].join('\n'),'要点'],
+  ...p.phases.map((x,i)=>{
+   const qs=Array.from(x.teacher.matchAll(/[“「"]([^”」"]{2,65}[？?])[”」"]/g),m=>m[1]);
+   const type=x.name==='合作验证'&&/比较表/.test(x.student)?'记录表':qs.length?'提问':/对照|比较|区分/.test(x.name)?'对照':/操作|实验|步骤|制作|测试|试行|演练/.test(x.name)?'步骤':/提问|交流|讨论|导入|猜想|预测|出口题|已有经验|设问/.test(x.name)?'提问':'要点';
+   const task=x.student.replace(/^(?:学生|同学们)(?:能够|需要|可以|能|将)?/,'');
+   let body=ex?.[i+1]||[...qs,task].join('\n');
+   if(type==='记录表')body='两个例子有哪些相同点和不同点？写下依据。\n例子一\n例子二';
+   if(type==='步骤'&&!body.includes('\n'))body=body.replace(/([。；])(?=.)/g,'$1\n');
+   return [x.name,body,[x.name+' · '+x.minutes+' 分钟',x.teacher,x.student,'观察依据　'+x.check].join('\n'),type];
   }),
-  ['带着问题离开',p.homework.join('\n')||'哪一条证据改变了你的想法？',p.assessment.join('\n'),'提问']
+  ['换个情境试一试',p.homework.join('\n')||'哪一条证据改变了你的想法？',p.assessment.join('\n'),'提问']
  ];
- return base.map(([title,body,notes,layout])=>({title:title.slice(0,24),body:body.slice(0,95),notes:notes+(title.length>24||body.length>95?'\n完整内容　'+title+'\n'+body:''),layout,shortened:title.length>24||body.length>95}));
+ return base.map(([title,body,notes,layout])=>{
+  const shortened=title.length>24||body.length>95;
+  return {title:title.slice(0,24),body:body.length<=95?body:body.slice(0,93)+'…',notes:(notes||p.title)+(shortened?'\n完整内容　'+title+'\n'+body:''),layout,shortened};
+ });
 }
 export function installDeck(){
  const themes=[
@@ -29,60 +47,20 @@ export function installDeck(){
   const key=id();
   if(sessionId!==key){current=0;images={};sessionId=key}
   const saved=T().quickDeck;
-  if(saved?.key!==key||!Array.isArray(saved.pages))T().quickDeck={key,pages:lessonPages(T().lesson,T().lessonBrief||T().brief),theme:0};
+  if(saved?.key!==key||!Array.isArray(saved.pages))T().quickDeck={key,pages:lessonPages(T().lesson,T().lessonBrief||T().brief),theme:0,edition:2};
   return T().quickDeck;
  }
  function compose(d,n){
   const page=d.pages[n],t=themes[d.theme]||themes[0];
-  const [,ink,paper,pop,wash,font]=t,photo=images[n]||(!n&&/纸桥/.test(T().lesson.title)?'/media/paper-bridge.jpg':null);
-  const dark=page.layout==='提问',bg=dark?ink:paper,fg=dark?paper:ink;
-  const nodes=[];
-  const text=(value,x,y,w,h,size,bold=false,c=fg)=>nodes.push({value,x,y,w,h,size,bold,c});
-  const rect=(x,y,w,h,c)=>nodes.push({x,y,w,h,c});
-  const alt=dark?(d.theme===3?'B5C8E1':'FFFFFF'):wash;
-  const titleSize=page.title.length>15?37:page.title.length>9?44:55;
-  const total=d.pages.length;
-  const cap=page.layout==='封面'?'课堂导入':page.layout;
-  if(d.theme===1){rect(0,0,1280,20,pop);rect(1120,45,66,66,pop)}
-  if(d.theme===2){rect(56,46,6,577,pop);rect(77,50,32,32,pop)}
-  if(d.theme===3){for(let i=0;i<10;i++)rect(900+i*30,50,16,5,pop)}
-  if(d.theme===4){rect(0,0,28,720,pop);rect(32,0,8,720,wash)}
-  if(d.theme===5)rect(80,110,1120,3,fg);
-  text('启知未来    /    '+cap,120,48,550,43,23,true);
-  text(String(n+1).padStart(2,'0')+'    /    '+String(total).padStart(2,'0'),1080,634,150,43,22);
-  if(photo){
-   nodes.push({x:682,y:142,w:520,h:390,photo});
-   text(page.title,96,142,550,175,Math.min(titleSize,50),true);
-   text(page.body,98,350,540,260,page.body.length>60?26:32);
-  }else if(page.layout==='封面'){
-   rect(100,190,92,10,pop);text(page.title,100,240,1090,202,page.title.length<14?74:58,true);
-   text(page.body,105,486,1060,130,31);
-  }else{
-   text(page.title,100,135,1080,125,titleSize,true);
-   const bits=page.body.split(/[\n；。]+/).map(s=>s.trim()).filter(Boolean);
-   if((page.layout==='步骤'||page.layout==='对照')&&bits.length>1&&bits.every(x=>x.length<=34)&&bits.length<=(page.layout==='对照'?2:3)){
-    const k=page.layout==='对照'?2:3;
-    const lines=bits.length<2?[page.body]:bits.slice(0,k-1).concat(bits.slice(k-1).join('。')).filter(Boolean);
-    const w=1090/lines.length;
-    lines.forEach((line,i)=>{
-     const x=98+i*w;
-     rect(x,291,w-15,285,alt);rect(x,291,w-15,7,pop);
-     text(String(i+1).padStart(2,'0'),x+20,315,w-54,52,28,true);
-     text(line,x+20,378,w-54,182,Math.min(32,Math.max(22,Math.floor(Math.sqrt((w-54)*120/line.length)))));
-    });
-   }else{
-    rect(102,278,88,8,pop);
-    text(page.body,102,328,1085,270,page.body.length<39?46:page.body.length<70?36:30,dark);
-   }
-  }
-  return {nodes,font,bg};
+  const photo=images[n]||(!n&&/纸桥/.test(T().lesson.title)?'/media/paper-bridge.jpg':null);
+  return classroomScene(page,n,d.pages.length,t,photo);
  }
  function issues(scene){
   const result=[];
   scene.nodes.forEach((a,i)=>{
    if(a.x<0||a.y<0||a.x+a.w>1280||a.y+a.h>720)result.push('元素超出页面');
    if(a.value==null)return;
-   const rows=a.value.split('\n').reduce((s,v)=>s+Math.max(1,Math.ceil(Array.from(v).length*a.size/a.w)),0);
+   const rows=a.value.split('\n').reduce((s,v)=>s+Math.max(1,Math.ceil(Array.from(v).reduce((u,c)=>u+(/[ -~]/.test(c)?.58:1),0)*a.size/a.w)),0);
    if(rows*a.size*1.27>a.h)result.push('请缩短文字或改用要点版式');
    if(a.size<22)result.push('投影字号偏小');
    scene.nodes.slice(i+1).filter(b=>b.value!=null||b.photo).forEach(b=>{
@@ -91,9 +69,7 @@ export function installDeck(){
   });
   return [...new Set(result)];
  }
- function preview(){
-  const container=$('qCanvas');if(!container)return;
-  const d=deck(),scene=compose(d,current);
+ function paint(container,scene){
   container.style.background='#'+scene.bg;container.style.fontFamily=scene.font;
   container.replaceChildren();
   scene.nodes.forEach(a=>{
@@ -101,14 +77,26 @@ export function installDeck(){
    Object.assign(el.style,{left:a.x/12.8+'%',top:a.y/7.2+'%',width:a.w/12.8+'%',height:a.h/7.2+'%'});
    if(a.photo){el.src=a.photo;el.alt='课件配图'}
    else if(a.value!=null){el.textContent=a.value;Object.assign(el.style,{fontSize:a.size/12.8+'cqw',color:'#'+a.c,fontWeight:a.bold?'700':'400'})}
-   else el.style.background='#'+a.c;
+   else {
+    el.style.background='#'+a.c;
+    if(a.circle)el.style.borderRadius='50%';
+    if(a.points)el.style.clipPath='polygon('+a.points.map(([x,y])=>(x-a.x)/a.w*100+'% '+(y-a.y)/a.h*100+'%').join(',')+')';
+   }
    container.append(el);
   });
+ }
+ function preview(){
+  const container=$('qCanvas');if(!container)return;
+  const d=deck();paint(container,compose(d,current));
   const messages=d.pages.flatMap((p,i)=>{
    const list=issues(compose(d,i));if(p.shortened)list.push('长文已缩短，原文在备注中');
+   const fault=projectionFault(p.title,p.body);if(fault)list.push(fault);
+   if(p.layout==='推理图'&&(p.body.split('\n').length!==3||p.body.split('\n').some(x=>!x.trim()||x.length>15)))list.push('推理图请写三行，每行不超过15字，当前使用文字版式');
+   if(p.layout==='记录表'&&(p.body.split('\n').length!==3||p.body.split('\n').some((x,j)=>!x.trim()||x.length>(j?12:32))))list.push('记录表请写一行问题和两行对象名称，当前使用文字版式');
    if(i>=3&&d.pages.slice(i-3,i).every(x=>x.layout===p.layout))list.push('连续四页相同版式');
    return list.length?['第 '+(i+1)+' 页 '+list.join('、')]:[];
   });
+  if(T().lesson.sources?.some(s=>s.includes('本机通用框架'))&&!d.undo)messages.unshift('这是通用初稿，请补入教材例题或原文，也可用 DeepSeek 设计整课');
   $('qProof').textContent=messages.join('。')||'初检未发现越界、重叠或小字号。请核对图文和课堂答案。';
  }
  async function picture(path){
@@ -130,7 +118,8 @@ export function installDeck(){
     const pos={x:a.x/96,y:a.y/96,w:a.w/96,h:a.h/96};
     if(a.photo)slide.addImage({...pos,data:await picture(a.photo)});
     else if(a.value!=null)slide.addText(a.value,{...pos,margin:0,fontFace:scene.font==='SimSun'?'Noto Serif CJK SC':'Noto Sans CJK SC',lang:'zh-CN',fontSize:Math.floor(a.size*.75),bold:a.bold,color:a.c,fit:'shrink',valign:'top',paraSpaceAfter:0});
-    else slide.addShape(ppt.ShapeType.rect,{...pos,fill:{color:a.c},line:{transparency:100}});
+    else slide.addShape(a.points?ppt.ShapeType.custGeom:a.circle?ppt.ShapeType.ellipse:ppt.ShapeType.rect,{...pos,
+     ...(a.points?{points:[...a.points.map(([x,y])=>({x:(x-a.x)/96,y:(y-a.y)/96})),{close:true}]}:{}),fill:{color:a.c},line:{transparency:100}});
    }
    slide.addNotes(page.notes||'请结合教材核对。');
   }
@@ -142,12 +131,15 @@ export function installDeck(){
   const header='<div class="q-tabs"><button class="btn '+(!online?'primary':'')+'" id="qLocal">本机制作</button><button class="btn '+(online?'primary':'')+'" id="qOnline">在线 PPTMaster</button></div>';
   if(online)return header+old();
   return header+`<section class="q-box"><h3>课堂课件 · 本机编辑</h3><small>无需密钥。修改自动保存在本机，更换的图片只在本次打开时有效。请在离开前导出。</small>
+  ${d.edition?'':'<p class="q-review">已保留原有课件。选择“重建整份”可按新课堂版式更新。</p>'}
+  <div class="q-actions"><span id="qDesignPanel">${button('qDesign','DeepSeek 设计整课')} <small>使用个人额度，预览后再采用</small></span>${d.undo?button('qUndoDesign','恢复设计前的整稿'):''}</div>
+  <div id="qDesignResult" aria-live="polite"></div>
   <div class="q-grid"><label>整份风格<select id="qTheme" class="input">${themes.map(([name],i)=>'<option value="'+i+'" '+(i===d.theme?'selected':'')+'>'+name+'</option>').join('')}</select></label>
-  <label>本页版式<select id="qLayout" class="input">${['封面','要点','提问','步骤','对照'].map(name=>'<option '+(name===p.layout?'selected':'')+'>'+name+'</option>').join('')}</select></label></div>
+  <label>本页版式<select id="qLayout" class="input">${['封面','要点','提问','步骤','对照','推理图','记录表'].map(name=>'<option '+(name===p.layout?'selected':'')+'>'+name+'</option>').join('')}</select></label></div>
   <div class="q-mini" id="qCanvas"></div>
   <div class="q-pages">${d.pages.map((_,i)=>'<button aria-current="'+(i===current)+'" data-pg="'+i+'">'+(i+1)+'</button>').join('')}</div>
   <div class="q-review" id="qProof"></div>
-  <div class="q-actions">${button('qPpt','下载可编辑 PPTX',true)}${button('qRestore','按教案重建本页')}${button('qShorten','精简本页')}${button('qQuestion','增加追问')}</div>
+  <div class="q-actions">${button('qPpt','下载可编辑 PPTX',true)}${button('qPresent','从本页放映')}${button('qRestore','按教案重建本页')}${button('qRebuild','重建整份')}${button('qShorten','精简本页')}${button('qQuestion','增加追问')}</div>
   <label>标题<input class="input" id="qTitle" maxlength="24" value="${esc(p.title)}"></label>
   <label>学生看到的内容<textarea rows="3" id="qBody" maxlength="95">${esc(p.body)}</textarea></label>
   <label>教师备注<textarea rows="3" id="qNotes" maxlength="3000">${esc(p.notes)}</textarea></label>
@@ -164,25 +156,80 @@ export function installDeck(){
   document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{current=Number(b.dataset.pg);render()});
   const update=()=>{saveTeaching();preview()};
   $('qTheme').onchange=e=>{d.theme=Number(e.target.value);update()};
-  $('qLayout').onchange=e=>{p.layout=e.target.value;update()};
+  $('qLayout').onchange=e=>{p.layout=e.target.value;delete p.art;update()};
   for(const k of ['title','body','notes'])$('q'+k[0].toUpperCase()+k.slice(1)).oninput=e=>{p[k]=e.target.value;update()};
+  bindId('qPresent',()=>{
+   const dialog=document.createElement('dialog');
+   dialog.className='q-projector';
+   dialog.innerHTML='<div class="q-mini"></div><div class="q-controls"><button>上一页</button><button>下一页</button><button>退出放映</button></div>';
+   document.body.append(dialog);
+   let position=current;
+   const [prev,next,close]=dialog.querySelectorAll('button');
+   const show=i=>{
+    if(i<0||i>=d.pages.length)return;
+    position=i;prev.disabled=!position;next.disabled=position===d.pages.length-1;
+    paint(dialog.firstChild,compose(d,position));
+   };
+   prev.onclick=()=>show(position-1);next.onclick=()=>show(position+1);close.onclick=()=>dialog.close();
+   dialog.firstChild.onclick=()=>show(position+1);
+   dialog.onkeydown=e=>{
+    if(['ArrowRight','PageDown',' ','ArrowLeft','PageUp','Home','End'].includes(e.key)){
+     e.preventDefault();show(e.key==='Home'?0:e.key==='End'?d.pages.length-1:position+(['ArrowLeft','PageUp'].includes(e.key)?-1:1));
+    }
+   };
+   dialog.onclose=()=>{dialog.remove();if($('qCanvas')&&deck()===d){current=position;render()}};
+   show(position);dialog.showModal();
+  });
   bindId('qPpt',async()=>{try{exportBlob(await pptBlob(),safeName(T().lesson.title)+'.pptx')}catch(e){toast(e.message)}});
-  bindId('qRestore',()=>{if(!confirm('用教案内容替换本页修改？'))return;delete images[current];d.pages[current]=lessonPages(T().lesson,T().brief)[current];saveTeaching();render()});
+  bindId('qRestore',()=>{if(!confirm('用教案内容替换本页修改？'))return;delete images[current];d.pages[current]=lessonPages(T().lesson,T().lessonBrief||T().brief)[current];saveTeaching();render()});
   bindId('qShorten',()=>{const first=p.body.split(/[。！；\n]/)[0];if(first.length===p.body.length&&first.length<=40)return toast('本页已是短句');p.notes+='\n原稿　'+p.body;p.body=first.length>40?first.slice(0,39)+'…':first;p.shortened=true;saveTeaching();render()});
-  bindId('qQuestion',()=>{if(p.body.length>75)return toast('请先精简文字');p.body+='\n你的依据是什么？';p.layout='提问';saveTeaching();render()});
+  bindId('qQuestion',()=>{if(p.body.length>75)return toast('请先精简文字');p.body+='\n你的依据是什么？';p.layout='提问';delete p.art;saveTeaching();render()});
   bindId('qEasy',()=>{
    const simpler=p.body.replaceAll('阐述','说说').replaceAll('依据','理由').replaceAll('提出假设','先猜一猜').replaceAll('预测','猜一猜').replaceAll('比较','比一比').replaceAll('解释','说清楚').replaceAll('记录','记下');
    if(simpler===p.body)return toast('未发现可直接替换的词，请手动调整');
    p.notes+='\n调整前　'+p.body;p.body=simpler;saveTeaching();render()
   });
+  bindId('qRebuild',()=>{
+   if(!confirm('按当前教案重建全部页面？本机修改和自选配图将被替换。'))return;
+   d.pages=lessonPages(T().lesson,T().lessonBrief||T().brief);delete d.undo;d.edition=2;current=0;images={};saveTeaching();render();
+  });
+  bindId('qDesign',async()=>{
+   if(!ready)return toast('请先在我的空间绑定个人 DeepSeek 密钥');
+   const result=$('qDesignResult'),trigger=$('qDesign'),snapshot=JSON.stringify(d.pages);
+   const lesson=T().lesson,b=T().lessonBrief||T().brief;
+   const context=JSON.stringify({grade:b.grade,subject:b.subject,resources:b.resources,topic:lesson.title,objectives:lesson.objectives,preparation:lesson.preparation,phases:lesson.phases,homework:lesson.homework});
+   if(context.length>18000)return toast('教案较长，请使用在线 PPTMaster 或精简后重试');
+   trigger.disabled=true;result.textContent='正在设计课堂问题、图文顺序和讲解提示…';
+   try{
+    const r=await api('chat',{mode:'story',subject:b.subject,context,messages:[{role:'user',content:'请设计恰好 '+d.pages.length+' 页。按封面、导入、每个课堂环节各一页、迁移检查的顺序。只返回 JSON。'}]});
+    const candidates=parseStory(r.answer,d.pages.length);
+    if(!result.isConnected)return;
+    result.replaceChildren();
+    const msg=document.createElement('p');msg.textContent='请核对事实、答案与安全条件。采用后整份替换为文字和可编辑版式，自选照片保留，原有示意图会移除。';result.append(msg);
+    for(const [i,v] of candidates.entries()){
+     const detail=document.createElement('details'),summary=document.createElement('summary'),desc=document.createElement('p');
+     summary.textContent=(i+1)+'　'+v.title;desc.style.whiteSpace='pre-wrap';desc.textContent=v.body+'\n\n教师备注　'+v.notes;
+     detail.append(summary,desc);result.append(detail);
+    }
+    const apply=document.createElement('button');apply.className='btn primary';apply.textContent='采用这份设计';
+    apply.onclick=()=>{
+     if(deck()!==d||JSON.stringify(d.pages)!==snapshot)return toast('原稿已更改，请重新设计');
+     d.undo=d.pages;d.edition=2;d.pages=candidates;current=0;saveTeaching();render();
+    };
+    result.append(apply);
+   }catch(e){result.textContent='原稿已保留。'+(e instanceof SyntaxError?'返回的整稿不完整，请重试。':e.message)}
+   finally{trigger.disabled=false}
+  });
+  bindId('qUndoDesign',()=>{if(!d.undo||!confirm('恢复采用整课设计前的内容？'))return;d.pages=d.undo;delete d.undo;current=0;saveTeaching();render()});
   bindId('qRewrite',async()=>{
    if(!ready)return toast('请先在我的空间绑定个人 DeepSeek 密钥');
    const result=$('qRewriteResult'),trigger=$('qRewrite'),original=p.body;
    trigger.disabled=true;result.textContent='正在改写这一页…';
    try{
     const response=await api('chat',{mode:'prep',context:JSON.stringify({grade:T().brief.grade,subject:T().brief.subject,topic:T().brief.topic,title:p.title,content:original}),
-     messages:[{role:'user',content:'请仅改写本页学生看到的内容，使用符合学段的简短中文和一个具体活动。保留原意和安全提示，不透露答案，不添加说明或格式，不超过90字。'}]});
+     messages:[{role:'user',content:'如果本页是探究或练习，保留完整条件，明确学生要交出的判断、图画或算式。不要写教师指令。请仅改写本页学生看到的内容，使用符合学段的简短中文和一个具体活动。保留原意和安全提示，不透露答案，不添加说明或格式，不超过90字。'}]});
     const value=response.answer.trim();
+    if(projectionFault(p.title,value))throw Error(projectionFault(p.title,value));
     if(value.length>95||!value)throw Error('建议太长或为空，请手动调整或重试。');
     result.textContent=value;
     const accept=document.createElement('button');accept.className='btn';accept.textContent='采纳改写';
