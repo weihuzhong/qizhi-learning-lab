@@ -1,10 +1,10 @@
 // Website preferences are deliberately separate from lesson and slide themes.
 export function installAppearance(win, doc) {
   const key = 'qizhi-appearance-v1';
-  const palettes = ['mono', 'forest', 'ocean', 'violet', 'amber'];
+  const palettes = ['forest', 'ocean', 'violet', 'amber'];
   const modes = ['light', 'dark', 'system'];
   const media = win.matchMedia('(prefers-color-scheme: dark)');
-  const normalize = value => ({palette: palettes.includes(value?.palette) ? value.palette : 'mono', mode: modes.includes(value?.mode) ? value.mode : 'system'});
+  const normalize = value => ({palette: palettes.includes(value?.palette) ? value.palette : 'forest', mode: modes.includes(value?.mode) ? value.mode : 'system'});
   let state;
   try { state = normalize(JSON.parse(win.localStorage.getItem(key))); } catch { state = normalize(null); }
   function apply() {
@@ -33,9 +33,9 @@ export function installAppearance(win, doc) {
 export const appearanceBoot = '<script>(' + installAppearance.toString() + ')(window,document);</script>';
 
 export const appearanceClient = String.raw`
-const appearanceNames={mono:'黑白',forest:'青岚',ocean:'海盐',violet:'暮紫',amber:'暖砂'};
+const appearanceNames={forest:'青岚',ocean:'海盐',violet:'暮紫',amber:'暖砂'};
 const appearanceModes={light:'浅色',dark:'深色',system:'跟随系统'};
-const paletteColors={mono:'#181818',forest:'#286650',ocean:'#2969a8',violet:'#7254b6',amber:'#9c622c'};
+const paletteColors={forest:'#286650',ocean:'#2969a8',violet:'#7254b6',amber:'#9c622c'};
 const appearanceDialog=document.createElement('dialog');
 appearanceDialog.className='appearance-dialog';
 appearanceDialog.setAttribute('aria-labelledby','appearanceTitle');

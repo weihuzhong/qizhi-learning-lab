@@ -82,7 +82,7 @@ export function installHome(){
     <li>${landingIcon('file-doc')}Word 教案</li><li>${landingIcon('file-ppt')}PPT 课件</li><li>${landingIcon('file-text')}学生学习单</li>
    </ul>
   </div>
-  <form id="create" novalidate aria-label="新建备课">
+  <div class="q-board"><form id="create" novalidate aria-label="新建备课">
    <label class="q-field title-4" for="qTopic">课题
     <input class="title-3" id="qTopic" placeholder="这节课想教什么？" required maxlength="100" value="${esc(topic)}" aria-describedby="qTopicError">
    </label>
@@ -90,7 +90,7 @@ export function installHome(){
    <div class="q-choices">${choice('grade','年级')}${choice('subject','学科')}${choice('minutes','课时')}</div>
    <button type="submit" class="q-primary button-md">开始备课 ${arrow}</button>
    <div class="q-quick caption-2">${T().brief.topic?'<button type="button" data-route="prep">继续上次备课 '+arrow+'</button>':landingIcon('check-circle')+'本机备课免登录，草稿自动保存'}</div>
-  </form>
+  </form></div>
  </section>
  <section class="q-workflow q-wrap" id="workflow" aria-labelledby="qFlowTitle">
   <h2 class="heading-3" id="qFlowTitle">备课流程</h2>

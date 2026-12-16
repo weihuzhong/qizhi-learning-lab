@@ -1,31 +1,13 @@
 import {landingStyle} from './landing-style.js';
 export const visual=`<style>
 ${landingStyle}
-/* Shared interface palette. Teaching documents and slide themes are independent. */
-:root{--ui-sans:Manrope,"Noto Sans SC",sans-serif;--notebook-serif:var(--ui-sans)}
-@media screen{
- :root[data-palette=mono]{
-  --bg:#fafafa;--surface:#fff;--surface-soft:#f5f5f5;--sidebar:#fff;
-  --ink:#181818;--ink-soft:#313131;--muted:#666;--line:#ddd;--line-subtle:#eee;
-  --accent:#181818;--accent-hover:#313131;--on-accent:#fff;--pale:#f5f5f5;--pale-border:#ccc;
-  --hero:var(--surface-soft);--hero-ink:var(--ink);--notebook-accent:var(--accent);--notebook-rule:var(--line);
-  --notebook-paper:var(--surface);--notebook-ink:var(--ink);--notebook-board:var(--surface-soft)
- }
- :root[data-palette=mono][data-mode=dark]{
-  --bg:#000;--surface:#181818;--surface-soft:#1f1f1f;--sidebar:#181818;
-  --ink:#fff;--ink-soft:#ddd;--muted:#bdbdbd;--line:#414141;--line-subtle:#313131;
-  --accent:#fff;--accent-hover:#ddd;--on-accent:#000;--pale:#272727;--pale-border:#545454
- }
- :root[data-palette=mono] body:not(.q-home) .q-brand{color:var(--ink)}
- :root[data-palette=mono] .sidebar .q-brand img{filter:brightness(0)}
- :root[data-palette=mono][data-mode=dark] .sidebar .q-brand img{filter:brightness(0) invert(1)}
- :root[data-palette=mono] .nav.active{background:var(--pale);border-color:transparent}
- :root[data-palette=mono] .empty-icon{transform:none;box-shadow:none}
- :root[data-palette=mono] .empty-studio h2{font:600 24px/32px var(--ui-sans);text-wrap:balance;overflow-wrap:anywhere}
- :root[data-palette=mono] .empty-studio p{font:400 16px/24px var(--ui-sans);text-wrap:pretty}
- :root[data-palette=mono] .form-title .ui-icon{color:var(--accent)}
-}
-body:not(.q-home),body:not(.q-home) :is(button,input,textarea,select){font-family:var(--ui-sans)}
+body:not(.q-home) :is(.pm-hero,.studio2-banner){background:var(--surface)!important;color:var(--ink);border-color:var(--line)}
+body:not(.q-home) .studio2-banner :is(h1,h2,h3,p,span){color:var(--ink)}
+body:not(.q-home) :is(button,input,textarea,select){font-family:inherit}
+body:not(.q-home) .q-brand{color:var(--ink)}
+body:not(.q-home) #content :is(h1,.lessonpage h2,.empty-studio h2){font-family:var(--notebook-serif);font-weight:600;letter-spacing:-.02em;overflow-wrap:anywhere}
+body:not(.q-home) .form-title .ui-icon{color:var(--accent)}
+body:not(.q-home) .empty-icon{transform:none;box-shadow:none}
 body:not(.q-home) :is(.btn,.nav){transition:opacity .3s var(--notebook-ease),transform .5s var(--notebook-ease)}
 body:not(.q-home) :is(.btn,.nav):not(:disabled):active{transform:scale(.98)}
 @media(prefers-reduced-motion:reduce){
@@ -33,10 +15,10 @@ body:not(.q-home) :is(.btn,.nav):not(:disabled):active{transform:scale(.98)}
 }
 
 .q-resources{overflow-x:clip}
-.q-resources h1{font:600 30px/36px Manrope,"Noto Sans SC",sans-serif;margin:0}
+.q-resources h1{font:600 30px/36px var(--notebook-serif);margin:0}
 .q-gallery *{box-sizing:border-box}
 .q-gallery .q-example,.q-brand{font:inherit;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;background:transparent;text-decoration:none;cursor:pointer;padding:0;transition:transform .5s cubic-bezier(.22,1,.36,1)}
-.q-brand{font-size:24px;line-height:32px;letter-spacing:1px;font-weight:700;color:#133f34}
+.q-brand{font-size:24px;line-height:32px;letter-spacing:1px;font-weight:700;color:var(--ink)}
 .q-example:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 @media(max-width:940px){.q-gallery.q-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
 
@@ -48,10 +30,7 @@ body:not(.q-home) :is(.btn,.nav):not(:disabled):active{transform:scale(.98)}
 .q-modal{width:min(680px,94%);border:none;border-radius:16px;padding:24px;line-height:1.7;background:var(--surface);color:var(--ink)}.q-modal::backdrop{background:#102e2977}
 .q-modal h2{font-size:24px;margin:0 0 12px}.q-modal p{font-size:16px;white-space:pre-line}
 body:not(.q-home) .brand .q-brand{font-size:20px}
-html[data-mode=light][data-palette=forest] body:not(.q-home) :is(.layout,.content,.main,.topbar){background:#f6f9f6!important}
-html[data-mode=light][data-palette=forest] body:not(.q-home) :is(.sidebar,.s2-card,.panel,.lessonpage,.stagebar,.input,textarea,.prepform input){background:white!important;border-color:#d9e6de!important}
 html[data-mode=dark] body:not(.q-home) .q-brand{color:white}
-body:not(.q-home) #content h1,body:not(.q-home) #content h2,body:not(.q-home) #content h3{font-family:inherit;letter-spacing:0}
 .q-resources{margin-bottom:40px;color:inherit}
 .q-tabs,.q-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 body:not(.q-home) .preptabs{flex-wrap:wrap}

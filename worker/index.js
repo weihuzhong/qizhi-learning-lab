@@ -29,7 +29,7 @@ export default {async fetch(request,env){
  if(url.pathname.startsWith('/api/deck/'))return json({error:'旧版课件接口已停用，请在“制作 PPT”页面提交整稿后台任务。',code:'PPTMASTER_ENDPOINT_RETIRED'},410);
  if(url.pathname.startsWith('/api/lesson/'))return stagedApi(request,env);
  if(url.pathname==='/api/lesson')return teachingApi(request,env);
- if(url.pathname==='/api/status')return json({trial:env.TRIAL_AVAILABLE===true,configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-4.3.0",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
+ if(url.pathname==='/api/status')return json({trial:env.TRIAL_AVAILABLE===true,configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-4.4.0",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
  if(url.pathname==='/api/chat'){
   if(request.method!=='POST')return json({error:'仅接受POST请求'},405);
   if(request.headers.get('origin')!==url.origin)return json({error:'来源不匹配'},403);
@@ -77,7 +77,7 @@ const page = String.raw`<!doctype html><html lang="zh-CN"><head><meta charset="u
   --radius-lg:16px;
 }
 *{box-sizing:border-box}
-body{margin:0;font-family:Manrope,"Noto Sans SC",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased}
+body{margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit}
 button{cursor:pointer;border:0;transition:all .18s ease}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -106,7 +106,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 @keyframes pulse{0%{transform:scale(.9);opacity:.6}70%{transform:scale(1.8);opacity:0}100%{transform:scale(.9);opacity:0}}
 .content{max-width:1400px;width:100%;padding:32px 36px;margin:0 auto}
 .eyebrow{color:var(--accent);font-size:11px;letter-spacing:1.5px;font-weight:700;text-transform:uppercase;margin-bottom:6px}
-.hero{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:30px;background:#ffffff;border:1px solid var(--line);border-radius:var(--radius-lg);padding:32px 36px;box-shadow:var(--shadow-sm);background-image:radial-gradient(at 100% 0%, rgba(204,251,241,0.4) 0px, transparent 50%)}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:30px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:32px 36px;box-shadow:var(--shadow-sm);}
 h1{font-size:28px;font-weight:750;letter-spacing:-0.5px;margin:6px 0 10px;color:var(--ink)}
 h2{font-size:18px;font-weight:700;margin:0;color:var(--ink)}
 h3{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--ink)}

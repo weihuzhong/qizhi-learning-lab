@@ -3,7 +3,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {zipSync,strToU8} from 'fflate';
 export async function buildPortable(){
  const file=name=>readFile('public/'+name);
- const media=['book.svg','classroom-cover.jpg','manrope.woff2','noto-sc-home.woff2'];
+ const media=['book.svg','classroom-cover.jpg'];
  const data={};
  for(const name of media){
   const ext=name.split('.').pop();
@@ -20,8 +20,6 @@ export async function buildPortable(){
  .replaceAll('src="/media/book.svg"','src="'+data['/media/book.svg']+'"')
  .replace('href="/media/book.svg"','href="'+data['/media/book.svg']+'"')
  .replace("if(a.photo){el.src=a.photo;","if(a.photo){el.src=offlineMedia[a.photo]||a.photo;")
- .replaceAll("url('/media/manrope.woff2')","url('"+data['/media/manrope.woff2']+"')")
- .replaceAll("url('/media/noto-sc-home.woff2')","url('"+data['/media/noto-sc-home.woff2']+"')")
  .replaceAll("url('/media/classroom-cover.jpg')","url('"+data['/media/classroom-cover.jpg']+"')")
  .replaceAll('教师与支教团队的 AI 备课助手','启知未来离线版 · 本机备课与导出')
  .replace('云端连接中断 · 可在本机备课','离线版 · 仅保存在本机')
@@ -33,6 +31,6 @@ export async function buildPortable(){
   html=html.replace('<script src="/vendor/'+name+'.js"></script>',()=>'<script>'+code+'</script>');
  }
  const guide='解压后使用 Chrome 或 Edge 打开“启知未来离线版.html”。\r\n输入课题，填写年级和学科，选择“本机起草”。确认教案后，可编辑课件并导出教学包。\r\n离线版不提供在线模型、账号同步、团队协作及图片文字识别。请在关闭浏览器前导出需要保留的作品。\r\n随附教师试用资料。使用前请核对学情、教材及课堂安全。';
- const contents={'字体与图标许可.txt':new Uint8Array(await file('media/notices.txt')),'使用说明.txt':strToU8(guide),'启知未来离线版.html':strToU8(html),'匿名试用与盲评资料.zip':new Uint8Array(await file('media/pilot.zip'))};
+ const contents={'图标许可.txt':new Uint8Array(await file('media/notices.txt')),'使用说明.txt':strToU8(guide),'启知未来离线版.html':strToU8(html),'匿名试用与盲评资料.zip':new Uint8Array(await file('media/pilot.zip'))};
  await writeFile('public/portable.zip',zipSync(contents,{level:6}));
 }

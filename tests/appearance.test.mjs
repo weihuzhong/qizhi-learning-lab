@@ -15,10 +15,10 @@ function browserFixture({stored=null,dark=false,blocked=false}={}) {
 
 test('appearance survives reload, follows system only in automatic mode, and leaves lessons untouched',()=>{
  const b=browserFixture({dark:true});
- assert.deepEqual(b.win.qizhiAppearance.get(),{palette:'mono',mode:'system'});
+ assert.deepEqual(b.win.qizhiAppearance.get(),{palette:'forest',mode:'system'});
  assert.equal(b.doc.documentElement.dataset.mode,'dark');
  b.setSystem(false);assert.equal(b.doc.documentElement.dataset.mode,'light');
- for(const palette of ['mono','forest','ocean','violet','amber']) {
+ for(const palette of ['forest','ocean','violet','amber']) {
   assert.equal(b.win.qizhiAppearance.set({palette,mode:'dark'}),true);
   assert.equal(b.doc.documentElement.dataset.palette,palette);
  }
@@ -34,13 +34,13 @@ test('unavailable/corrupt storage does not prevent applying a theme; tab changes
  assert.equal(blocked.doc.documentElement.dataset.palette,'ocean');
  assert.equal(blocked.doc.documentElement.dataset.mode,'dark');
  const b=browserFixture({stored:'not json'});
- assert.equal(b.win.qizhiAppearance.get().palette,'mono');
+ assert.equal(b.win.qizhiAppearance.get().palette,'forest');
  b.storageEvent({key:'qizhi-appearance-v1',newValue:JSON.stringify({palette:'violet',mode:'light'})});
  assert.equal(b.doc.documentElement.dataset.palette,'violet');
  b.storageEvent({key:'unrelated',newValue:null});assert.equal(b.doc.documentElement.dataset.palette,'violet');
- b.storageEvent({key:null,newValue:null});assert.equal(b.doc.documentElement.dataset.palette,'mono');
+ b.storageEvent({key:null,newValue:null});assert.equal(b.doc.documentElement.dataset.palette,'forest');
  b.win.qizhiAppearance.set({palette:'invalid',mode:'invalid'});
- assert.deepEqual(b.win.qizhiAppearance.get(),{palette:'mono',mode:'system'});
+ assert.deepEqual(b.win.qizhiAppearance.get(),{palette:'forest',mode:'system'});
 });
 
 test('served page scripts parse together; appearance initializes before paint and after existing client modules',async()=>{
@@ -63,8 +63,8 @@ test('preview shares the live lesson form but keeps its drafts and appearance se
  for(const html of [home,preview]){
   assert.ok(html.includes('id="qTopic"'));
   assert.ok(html.includes('installHome();'));
-  assert.ok(html.includes('/media/manrope.woff2'));
-  assert.ok(html.includes('/media/noto-sc-home.woff2'));
+  assert.ok(html.includes('--bg:#f1eee6'));
+  assert.ok(html.includes('font-family:var(--notebook-serif)'));
  }
  assert.match(preview,/name="robots" content="noindex"/);
  assert.ok(!preview.includes("localStorage.setItem('qizhi-v1'"));
