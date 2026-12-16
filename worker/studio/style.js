@@ -15,6 +15,27 @@ body:not(.q-home) :is(.btn,.nav):not(:disabled):active{transform:scale(.98)}
 }
 
 .q-resources{overflow-x:clip}
+.cv-open{margin:16px 0}
+.cv-open>summary{color:var(--accent);cursor:pointer;font-weight:600}
+.q-box.cv-library{margin:16px 0 24px;padding:16px;overflow-wrap:anywhere}
+.cv-library p{margin:8px 0;font-size:14px}
+.cv-tabs,.cv-file{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:16px}
+.cv-tabs button{padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.cv-tabs button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.cv-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,176px),1fr));gap:12px;margin:12px 0}
+.q-box .cv-list a{display:grid;gap:8px;padding:16px;background:var(--surface-soft);border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink)}
+.cv-list strong{font:600 20px/28px var(--notebook-serif)}
+.cv-list span,.cv-file span{font-size:14px;color:var(--muted)}
+.cv-list span:last-child{color:var(--accent)}
+.cv-list a:hover,.cv-tabs button:hover{border-color:var(--accent)}
+.cv-file label{position:relative;cursor:pointer;margin:0;overflow:hidden}
+.cv-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.cv-file label:focus-within,.cv-library :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cv-library [hidden]{display:none!important}
+.cv-library .q-grid{margin-block:16px}
+.cv-library :is(label,select){min-width:0;max-width:100%}
+.cv-library .q-actions{margin-top:16px}
+.cv-library #cvStatus:empty{display:none}
 .q-resources h1{font:600 30px/36px var(--notebook-serif);margin:0}
 .q-gallery *{box-sizing:border-box}
 .q-gallery .q-example,.q-brand{font:inherit;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;background:transparent;text-decoration:none;cursor:pointer;padding:0;transition:transform .5s cubic-bezier(.22,1,.36,1)}

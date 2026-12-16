@@ -33,6 +33,8 @@ export function lessonPages(p,b){
  });
 }
 export function installDeck(){
+ const library=createCanvaLibrary();
+ if(location.hash==='#ppt-templates')active='templates';
  const themes=[
   ['自然探索','123F36','F4F6EC','E5A847','D8EADC','Microsoft YaHei'],
   ['童趣课堂','63391B','FFFAEC','F49651','FFE3A0','Microsoft YaHei'],
@@ -134,6 +136,7 @@ export function installDeck(){
   ${d.edition?'':'<p class="q-review">已保留原有课件。选择“重建整份”可按新课堂版式更新。</p>'}
   <div class="q-actions"><span id="qDesignPanel">${button('qDesign','DeepSeek 设计整课')} <small>使用个人额度，预览后再采用</small></span>${d.undo?button('qUndoDesign','恢复设计前的整稿'):''}</div>
   <div id="qDesignResult" aria-live="polite"></div>
+  <details class="cv-open" id="cvPanel"><summary>可画 PPT 模板库 · 导入并套用教案</summary>${library.markup()}</details>
   <div class="q-grid"><label>整份风格<select id="qTheme" class="input">${themes.map(([name],i)=>'<option value="'+i+'" '+(i===d.theme?'selected':'')+'>'+name+'</option>').join('')}</select></label>
   <label>本页版式<select id="qLayout" class="input">${['封面','要点','提问','步骤','对照','推理图','记录表'].map(name=>'<option '+(name===p.layout?'selected':'')+'>'+name+'</option>').join('')}</select></label></div>
   <div class="q-mini" id="qCanvas"></div>
@@ -151,7 +154,14 @@ export function installDeck(){
  render=function(){
   prior();
   bindId('qOnline',()=>{online=true;render()});bindId('qLocal',()=>{online=false;render()});
+  if(active==='templates'){
+   const container=document.querySelector('.q-resources');
+   container?.querySelector('h1')?.insertAdjacentHTML('afterend',library.markup());
+   library.bind();
+  }
   if(!$('qCanvas'))return;
+  library.bind(()=>deck().pages);
+  if(!$('cvClear').hidden)$('cvPanel').open=true;
   const d=deck(),p=d.pages[current];preview();
   document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{current=Number(b.dataset.pg);render()});
   const update=()=>{saveTeaching();preview()};
