@@ -29,7 +29,7 @@ export default {async fetch(request,env){
  if(url.pathname.startsWith('/api/deck/'))return json({error:'旧版课件接口已停用，请在“制作 PPT”页面提交整稿后台任务。',code:'PPTMASTER_ENDPOINT_RETIRED'},410);
  if(url.pathname.startsWith('/api/lesson/'))return stagedApi(request,env);
  if(url.pathname==='/api/lesson')return teachingApi(request,env);
- if(url.pathname==='/api/status')return json({trial:env.TRIAL_AVAILABLE===true,configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-4.1.1",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
+ if(url.pathname==='/api/status')return json({trial:env.TRIAL_AVAILABLE===true,configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-4.2.0",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
  if(url.pathname==='/api/chat'){
   if(request.method!=='POST')return json({error:'仅接受POST请求'},405);
   if(request.headers.get('origin')!==url.origin)return json({error:'来源不匹配'},403);
@@ -56,7 +56,7 @@ export default {async fetch(request,env){
  const styles=teachingStyles+appearanceStyles+notebookStyles+(preview?landingPreviewStyles+'<meta name="robots" content="noindex">':visual);
  return new Response(markup.replace('<meta charset="utf-8">',()=>'<meta charset="utf-8">'+boot).replace('</head>',()=>styles+'</head>').replace('</body>',()=>'<script src="/vendor/pptx.js"></script><script src="/vendor/docx.js"></script><script src="/vendor/zip.js"></script><script>'+teachingClient(preview)+'</script></body>'),{headers:{'content-type':'text/html; charset=utf-8','x-content-type-options':'nosniff','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self' https://chatgpt.com"}});
 }};
-const page = String.raw`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>启知未来 · 教师与支教团队的 AI 备课工作台</title><link rel="icon" href="/media/book.svg"><meta name="description" content="填写课题，编辑教案，制作可编辑 PPT。支持离线课堂、学生学习单和团队教研。"><meta property="og:image" content="https://qizhi-learning-lab.onrender.com/media/book.svg"><style>
+const page = String.raw`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>启知未来 · 教师与支教团队的 AI 备课工作台</title><link rel="icon" href="/media/book.svg"><meta name="description" content="填写课题，编辑教案，制作可编辑 PPT。支持离线课堂、学生学习单和团队教研。"><meta property="og:title" content="启知未来 · 教师与支教团队的 AI 备课助手"><meta property="og:description" content="从一个课题出发，制作教案、可编辑的 PPT 和学生学习单。"><meta property="og:type" content="website"><meta property="og:image" content="https://qizhi-learning-lab.onrender.com/media/book.svg"><style>
 :root{
   --bg:#f8fafc;
   --surface:#ffffff;

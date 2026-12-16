@@ -1,5 +1,6 @@
 export const extras = [
- ['pilot.zip','application/zip'],['book.svg','image/svg+xml']
+ ['pilot.zip','application/zip'],['book.svg','image/svg+xml'],
+ ['geist.woff2','font/woff2'],['notices.txt','text/plain; charset=utf-8']
 ].map(([name,type])=>['media/'+name,type,'worker/media/'+name]);
 for(const [name,source,type='text/javascript; charset=utf-8'] of [
  ['ocr.js','tesseract.js/dist/tesseract.min.js'],['ocr-worker.js','tesseract.js/dist/worker.min.js'],
