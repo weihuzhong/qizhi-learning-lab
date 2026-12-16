@@ -52,7 +52,9 @@ export function adaptLesson(lesson,mode){
  const append=(x,key,extra,label,i)=>{
   if(!extra||x[key].includes(extra))return;
   const from=x[key];x[key]+=' '+extra;
-  changes.push({label,from,to:x[key],i});
+  const existing=changes.find(change=>change.i===i&&change.to===from);
+  if(existing)existing.to=x[key];
+  else changes.push({label,from,to:x[key],i});
  };
  p.phases.forEach((x,i)=>{
   for(const field of ['teacher','student','check'])x[field]=swap(x.name,x[field],i);
