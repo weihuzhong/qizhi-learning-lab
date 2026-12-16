@@ -3,7 +3,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {zipSync,strToU8} from 'fflate';
 export async function buildPortable(){
  const file=name=>readFile('public/'+name);
- const media=['book.svg','classroom-cover.jpg','geist.woff2'];
+ const media=['book.svg','classroom-cover.jpg','manrope.woff2','noto-sc-home.woff2'];
  const data={};
  for(const name of media){
   const ext=name.split('.').pop();
@@ -20,9 +20,10 @@ export async function buildPortable(){
  .replaceAll('src="/media/book.svg"','src="'+data['/media/book.svg']+'"')
  .replace('href="/media/book.svg"','href="'+data['/media/book.svg']+'"')
  .replace("if(a.photo){el.src=a.photo;","if(a.photo){el.src=offlineMedia[a.photo]||a.photo;")
- .replaceAll("url('/media/geist.woff2')","url('"+data['/media/geist.woff2']+"')")
+ .replaceAll("url('/media/manrope.woff2')","url('"+data['/media/manrope.woff2']+"')")
+ .replaceAll("url('/media/noto-sc-home.woff2')","url('"+data['/media/noto-sc-home.woff2']+"')")
  .replaceAll("url('/media/classroom-cover.jpg')","url('"+data['/media/classroom-cover.jpg']+"')")
- .replace('教师与支教团队的 AI 备课助手','启知未来离线版 · 本机备课与导出')
+ .replaceAll('教师与支教团队的 AI 备课助手','启知未来离线版 · 本机备课与导出')
  .replace('云端连接中断 · 可在本机备课','离线版 · 仅保存在本机')
  .replaceAll("if(attempt<3)setTimeout","if(false)setTimeout")
  .replace("if('serviceWorker'in navigator","if(false&&'serviceWorker'in navigator")

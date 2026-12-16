@@ -40,77 +40,77 @@ export function installHome(){
   subject:['语文','数学','英语','科学','物理','化学','生物','历史','地理','道德与法治','音乐','美术','体育','劳动','信息科技','综合实践','班会','安全教育'],
   minutes:[15,20,25,30,35,40,45,50,60,75,90,120]
  };
- function choice(key,label,symbol){
+ function choice(key,label){
   const values=options[key],current=selection[key]??(key==='minutes'?40:'');
   const display=v=>key==='minutes'?v+' 分钟':v;
-  return `<label class="q-choice title-4" data-type="${key}">${landingIcon(symbol)}
-   <span>${current?display(current):label}</span>${landingIcon('caret-down')}
-   <select aria-label="${label}" id="q-${key}">${key==='minutes'?'':'<option value="">'+label+'</option>'}${values.map(v=>'<option value="'+v+'" '+(String(v)===String(current)?'selected':'')+'>'+display(v)+'</option>').join('')}</select>
+  return `<label class="q-field title-4">${label}
+   <span class="q-choice" data-type="${key}">
+    <span>${current?display(current):'请选择'}</span>${landingIcon('caret-down')}
+    <select aria-label="${label}" id="q-${key}">${key==='minutes'?'':'<option value="">请选择</option>'}${values.map(v=>'<option value="'+v+'" '+(String(v)===String(current)?'selected':'')+'>'+display(v)+'</option>').join('')}</select>
+   </span>
   </label>`;
  }
  const steps=[
-  ['pencil-line','填写课题','选好年级、学科和课时，','补充学生基础和可用材料。'],
-  ['notebook','完善教案','确认教学目标和课堂活动，','按教学节奏调整各环节时间。'],
-  ['presentation-chart','制作课件','逐页修改课件和讲解备注，','直接放映或导出可编辑的 PPT。']
+  ['填写课题','选择年级、学科和课时，再补充学生基础、教学目标和可用材料。'],
+  ['编写教案','用 AI 生成教案或在本机起草。按班级情况调整课堂提问、活动顺序和时间。'],
+  ['制作课件','逐页修改课件和讲解备注，直接放映或导出可编辑的 PPT。']
  ];
  const questions=[
-  ['第一次备课从哪里开始？','填好课题，点“开始备课”。年级、学科和课时可以在首页选择，也可以稍后补充。用“本机起草”生成框架，或用 AI 生成教案。确认各环节后，点“制作 PPT”。'],
-  ['哪些功能可以免登录使用？','本机起草、编辑教案、制作课件和导出教学包都免登录。在线 AI 功能使用个人 DeepSeek 额度，需登录并绑定密钥。平台试用以页面提示为准。'],
-  ['教室没有网络怎么办？','课前下载离线版并解压，用 Chrome 或 Edge 打开其中的 HTML 文件，即可在本机备课和导出。云端同步、在线 AI 和首次文字识别需要网络。'],
+  ['第一次备课从哪里开始？','输入课题，点“开始备课”。年级、学科和课时可以稍后补充。确认教案后，点“制作 PPT”。'],
+  ['哪些功能可以免登录使用？','在本机起草教案、编辑课件和导出教学包都不用登录。使用个人 DeepSeek 额度时，需要登录并绑定密钥。'],
+  ['教室没有网络怎么办？','课前下载并解压离线版，用 Chrome 或 Edge 打开其中的 HTML 文件。请提前完成需要联网的 AI 生成和云端同步。'],
   ['如何检查教学内容？','打开“课前检查”，查看时间、资源和评价提醒。部分小学科学课题附有课标线索，请结合教材和真实学情核对。'],
   ['导出的 PPT 还能修改吗？','可以。文字和图形可以在 PowerPoint 里继续编辑，讲解提示保存在演讲者备注中。上传的照片可以替换。'],
-  ['怎样把备好的课交给同伴？','导出课堂教学包，把教案、课件、学习单和教师参考资料一起交给同伴。也可以在团队空间分享教案。交接前请移除学生个人信息。']
+  ['怎样把备好的课交给同伴？','导出课堂教学包，或在团队空间分享教案。交接前请移除学生的姓名、联系方式等个人信息。']
  ];
  home=()=>`<div class="q-public">
  <a href="#create" class="q-skip">跳到课题输入框</a>
  <header class="q-header"><div class="q-bar">
-  <button class="q-brand" data-backhome aria-label="启知未来首页">${brand}</button>
+  <button class="q-brand" data-backhome aria-label="启知未来首页" aria-current="page">${brand}</button>
   <nav id="qMenu" aria-label="首页导航">
-   <a href="#workflow">备课流程</a><button data-route="templates">教学资源库</button><button data-route="online">团队空间</button><a href="#guide">使用指南</a>
+   <a href="#workflow">备课流程</a><button data-route="templates">教学资源库</button><button data-route="online">团队空间</button><a href="#guide">常见问题</a>
   </nav>
   <button class="q-enter button-sm" data-route="account">${cloud.user?'我的空间':'登录'} ${landingIcon('arrow-up-right')}</button>
   <button id="qHamb" aria-label="打开菜单" aria-expanded="false" aria-controls="qMenu"><i></i><i></i></button>
  </div></header>
  <section class="q-hero q-wrap" aria-labelledby="qMainHeading">
-  <div class="q-eyebrow title-4">${landingIcon('sparkle')}教师与支教团队的 AI 备课助手</div>
-  <h1 id="qMainHeading" class="heading-1"><span>从一个课题，</span><span>备好<mark>一堂课</mark></span></h1>
-  <p class="q-lead title-2"><span>根据学情和教室条件设计教案，</span><span>导出可编辑的 PPT 和学生学习单。</span></p>
-  <form id="create" novalidate>
-   <input class="title-1" id="qTopic" placeholder="今天想教什么？输入课题开始备课" aria-label="课题" required maxlength="100" value="${esc(topic)}" aria-describedby="qTopicError">
-   <div class="q-controls-row">
-    <div class="q-choices">${choice('grade','年级','graduation-cap')}${choice('subject','学科','book-open')}${choice('minutes','课时','clock')}</div>
-    <button type="submit" class="q-primary button-md">开始备课 ${arrow}</button>
-   </div>
+  <div class="q-intro">
+   <p class="q-eyebrow title-4">教师与支教团队的 AI 备课助手</p>
+   <h1 id="qMainHeading" class="heading-1"><span>从课题到教案，</span><span>再到可编辑的 PPT</span></h1>
+   <p class="q-lead title-2">按学生基础和教室条件编写教案。<br>逐页调整课件，连同学习单一起导出。</p>
+   <ul class="q-outputs title-4" aria-label="可导出的教学材料">
+    <li>${landingIcon('file-doc')}Word 教案</li><li>${landingIcon('file-ppt')}PPT 课件</li><li>${landingIcon('file-text')}学生学习单</li>
+   </ul>
+  </div>
+  <form id="create" novalidate aria-label="新建备课">
+   <label class="q-field title-4" for="qTopic">课题
+    <input class="title-3" id="qTopic" placeholder="这节课想教什么？" required maxlength="100" value="${esc(topic)}" aria-describedby="qTopicError">
+   </label>
+   <p id="qTopicError" role="alert" class="body-5" hidden></p>
+   <div class="q-choices">${choice('grade','年级')}${choice('subject','学科')}${choice('minutes','课时')}</div>
+   <button type="submit" class="q-primary button-md">开始备课 ${arrow}</button>
+   <div class="q-quick caption-2">${T().brief.topic?'<button type="button" data-route="prep">继续上次备课 '+arrow+'</button>':landingIcon('check-circle')+'本机备课免登录，草稿自动保存'}</div>
   </form>
-  <p id="qTopicError" role="alert" class="body-5" hidden></p>
-  <div class="q-quick caption-2">${T().brief.topic?'<button data-route="prep">继续上次备课 '+arrow+'</button>':landingIcon('check-circle')+'本机备课免登录<span aria-hidden="true">·</span>草稿自动保存在本机'}</div>
  </section>
- <section class="q-wrap q-workflow" id="workflow" aria-label="备课流程">
-  <ol>${steps.map(([symbol,title,first,second],i)=>`<li>
-   <div class="q-stage-icon">${landingIcon(symbol)}</div><h2 class="heading-6">${title}</h2><p class="body-3"><span>${first}</span>${second}</p>
-   ${i<2?'<span class="q-connector">'+arrow+'</span>':''}
+ <section class="q-workflow q-wrap" id="workflow" aria-labelledby="qFlowTitle">
+  <h2 class="heading-3" id="qFlowTitle">备课流程</h2>
+  <ol>${steps.map(([title,detail],i)=>`<li>
+   <span class="title-3" aria-hidden="true">0${i+1}</span>
+   <h3 class="heading-6">${title}</h3><p class="body-3">${detail}</p>
   </li>`).join('')}</ol>
  </section>
- <section class="q-story">
+ <section class="q-story" aria-labelledby="qOfflineTitle">
   <div class="q-wrap">
-   <div class="q-story-copy">
-    <div class="q-kicker title-4">支教与团队协作</div>
-    <h2 class="heading-2"><span>换</span><span>一间</span><span>教室，</span><br><span>也能</span><span>接着</span><span>上课。</span></h2>
-    <p class="body-3">按教室条件调整教学活动，把教案、课件和学习单打包交给下一位老师。</p>
-    <a id="qDownloadOffline" class="button-md" href="/downloads/portable.zip" download="启知未来离线版.zip">${landingIcon('download-simple')}下载离线版</a>
-   </div>
-   <dl class="q-conditions">${[
-    ['chalkboard','没有投影','把屏幕展示改成板书或实物演示，保留原来的教学目标。'],
-    ['wifi-slash','网络不稳','提前下载离线版，断网后依然可以编辑教案、放映和导出课件。'],
-    ['users-three','材料有限','让小组轮流操作，等待的同学先画出方案，再对照实际结果。']
-   ].map(([symbol,title,detail])=>`<div><dt class="heading-6">${landingIcon(symbol)}${title}</dt><dd class="body-3">${detail}</dd></div>`).join('')}</dl>
+   <h2 id="qOfflineTitle" class="heading-2"><span>课前</span><span>备好</span><span>教学包，</span><br><span>断网</span><span>也能</span><span>上课。</span></h2>
+   <p class="body-3">离线版支持本机编辑、放映和导出。<br>把教案、课件和学习单一起交给下一位老师。</p>
+   <a id="qDownloadOffline" class="button-md" href="/downloads/portable.zip" download="启知未来离线版.zip">${landingIcon('download-simple')}下载离线版</a>
   </div>
  </section>
- <section class="q-wrap q-guide" id="guide">
-  <div><h2 class="heading-3">备课指南</h2><p class="body-3">从第一次备课到交接教学材料</p></div>
-  <div class="q-questions">${questions.map(([a,b])=>'<details><summary class="title-3">'+a+landingIcon('plus')+'</summary><p class="body-3">'+b+'</p></details>').join('')}</div>
+ <section class="q-wrap q-guide" id="guide" aria-labelledby="qGuideTitle">
+  <h2 class="heading-3" id="qGuideTitle">常见问题</h2>
+  <div class="q-questions">${questions.map(([a,b])=>'<article><h3 class="title-2">'+a+'</h3><p class="body-3">'+b+'</p></article>').join('')}</div>
  </section>
- <div class="q-last"><h2 class="heading-4">准备好下一堂课了吗？</h2><a class="q-primary button-md" href="#create">开始备课 ${arrow}</a></div>
+ <div class="q-last"><h2 class="heading-3">准备好下一堂课了吗？</h2><a class="q-primary button-md" href="#create">开始备课 ${arrow}</a></div>
  <footer class="q-wrap"><button class="q-brand" data-backhome>${brand}</button><span id="qOffline" class="caption-2">协同备课工作台</span><button id="qPrivacy">隐私说明</button><button id="qTerms">使用条款</button></footer>
  </div>`;
 
@@ -160,7 +160,7 @@ export function installHome(){
     const currentSection=new IntersectionObserver(entries=>entries.forEach(e=>{
      const link=links.find(x=>x.hash==='#'+e.target.id);
      if(e.isIntersecting)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');
-    }),{rootMargin:'-96px 0px -160px'});
+    }),{rootMargin:'-96px 0px -'+Math.max(0,innerHeight-240)+'px'});
     links.forEach(link=>currentSection.observe($(link.hash.slice(1))));
     signal.addEventListener('abort',()=>currentSection.disconnect());
     if(!motion){
@@ -170,7 +170,7 @@ export function installHome(){
      document.querySelectorAll('.q-story h2 span').forEach((part,i)=>{
       part.classList.add('q-reveal');part.style.transitionDelay=i*85+'ms';reveal.observe(part);
      });
-     document.querySelectorAll('.q-story .q-wrap,.q-guide,.q-last').forEach(section=>{
+     document.querySelectorAll('.q-workflow,.q-story .q-wrap,.q-guide,.q-last').forEach(section=>{
       section.classList.add('q-rise');reveal.observe(section);
      });
      signal.addEventListener('abort',()=>reveal.disconnect());

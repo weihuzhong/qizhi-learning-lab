@@ -170,7 +170,15 @@ export function installStudio({showPack,pilot}){
   left.querySelector('.brieffields').insertAdjacentHTML('afterend',envBox()+'<div id="qRefs">'+sourceBox()+'</div><details class="q-sub"><summary>图片文字识别</summary><input class="input" id="qOcr" type="file" accept="image/png,image/jpeg,image/webp"><small id="qOcrMsg">本机识别中文，确认后加入本课参考资料。</small></details><label class="q-sub"><input id="qUseNotes" type="checkbox"> 参考本课已保存的交接记录</label>');
   $('qOcr').onchange=e=>ocr(e.target.files[0]);
   left.querySelectorAll('[data-mode-key]').forEach(el=>el.onchange=()=>{mode[el.dataset.modeKey]=el.value});
-  for(const key of ['topic','grade','subject'])$('brief-'+key).addEventListener('input',()=>{$('qRefs').innerHTML=sourceBox();if(scope!==scopeKey()){scope=scopeKey()}});
+  function syncDraftHint(){
+   if(!$('qDraftTitle'))return;
+   const value=key=>$('brief-'+key).value.trim();
+   const missing=['topic','grade','subject'].filter(k=>!value(k)).map(k=>({topic:'课题',grade:'年级',subject:'学科'})[k]);
+   $('qDraftTitle').textContent=value('topic')||'准备教案';
+   $('qDraftHint').textContent=missing.length?'请补充'+missing.join('、')+'，再开始起草。':'选择“本机起草”创建教案框架。确认教案后，就可以制作 PPT。';
+  }
+  syncDraftHint();
+  for(const key of ['topic','grade','subject'])$('brief-'+key).addEventListener('input',()=>{syncDraftHint();$('qRefs').innerHTML=sourceBox();if(scope!==scopeKey()){scope=scopeKey()}});
   $('generateLesson').addEventListener('click',updateBrief,{capture:true});
   $('generateLesson').insertAdjacentHTML('beforebegin','<button class="btn" id="qQuick" '+(generating?'disabled':'')+'>本机起草 · 免登录</button>');
   $('qQuick').insertAdjacentHTML('afterend','<button class="btn" id="qTrial" '+(window.qizhiTrial?'':'hidden')+'>平台试用 · 一次教案</button>');

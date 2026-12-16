@@ -8,7 +8,7 @@ import {appearanceBoot} from './appearance.js';
 import {appearanceStyles} from './appearance-styles.js';
 import {teachingClient,teachingStyles} from './teaching.js';
 import {notebookStyles} from './notebook-preview.js';
-import {landingPreviewStyles} from './landing-preview.js';
+import {notFoundPage} from './studio/not-found.js';
 import {teachingApi} from './teaching-api.js';
 const modes = {
  diagnose: '学习误区诊断：先询问学生思路，区分概念、建模和计算错误；一次只给一层提示，再提供变式题验证。',
@@ -29,7 +29,7 @@ export default {async fetch(request,env){
  if(url.pathname.startsWith('/api/deck/'))return json({error:'旧版课件接口已停用，请在“制作 PPT”页面提交整稿后台任务。',code:'PPTMASTER_ENDPOINT_RETIRED'},410);
  if(url.pathname.startsWith('/api/lesson/'))return stagedApi(request,env);
  if(url.pathname==='/api/lesson')return teachingApi(request,env);
- if(url.pathname==='/api/status')return json({trial:env.TRIAL_AVAILABLE===true,configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-4.2.0",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
+ if(url.pathname==='/api/status')return json({trial:env.TRIAL_AVAILABLE===true,configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-4.3.0",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
  if(url.pathname==='/api/chat'){
   if(request.method!=='POST')return json({error:'仅接受POST请求'},405);
   if(request.headers.get('origin')!==url.origin)return json({error:'来源不匹配'},403);
@@ -50,11 +50,11 @@ export default {async fetch(request,env){
   }catch{return json({error:'模型请求未完成，请稍后重试。'},502)}
  }
  const preview=url.pathname==='/design-preview';
- if(url.pathname!=='/'&&!preview)return new Response('Not found',{status:404});
+ if(url.pathname!=='/'&&!preview)return new Response(notFoundPage,{status:404,headers:{'content-type':'text/html; charset=utf-8'}});
  const markup=preview?page.replaceAll("'qizhi-v1'","'qizhi-notebook-preview-v1'"):page;
  const boot=preview?appearanceBoot.replace("'qizhi-appearance-v1'","'qizhi-notebook-appearance-v1'"):appearanceBoot;
- const styles=teachingStyles+appearanceStyles+notebookStyles+(preview?landingPreviewStyles+'<meta name="robots" content="noindex">':visual);
- return new Response(markup.replace('<meta charset="utf-8">',()=>'<meta charset="utf-8">'+boot).replace('</head>',()=>styles+'</head>').replace('</body>',()=>'<script src="/vendor/pptx.js"></script><script src="/vendor/docx.js"></script><script src="/vendor/zip.js"></script><script>'+teachingClient(preview)+'</script></body>'),{headers:{'content-type':'text/html; charset=utf-8','x-content-type-options':'nosniff','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self' https://chatgpt.com"}});
+ const styles=teachingStyles+appearanceStyles+notebookStyles+visual+(preview?'<meta name="robots" content="noindex">':'');
+ return new Response(markup.replace('<meta charset="utf-8">',()=>'<meta charset="utf-8">'+boot).replace('</head>',()=>styles+'</head>').replace('</body>',()=>'<script src="/vendor/pptx.js"></script><script src="/vendor/docx.js"></script><script src="/vendor/zip.js"></script><script>'+teachingClient()+'</script></body>'),{headers:{'content-type':'text/html; charset=utf-8','x-content-type-options':'nosniff','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self' https://chatgpt.com"}});
 }};
 const page = String.raw`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>启知未来 · 教师与支教团队的 AI 备课工作台</title><link rel="icon" href="/media/book.svg"><meta name="description" content="填写课题，编辑教案，制作可编辑 PPT。支持离线课堂、学生学习单和团队教研。"><meta property="og:title" content="启知未来 · 教师与支教团队的 AI 备课助手"><meta property="og:description" content="从一个课题出发，制作教案、可编辑的 PPT 和学生学习单。"><meta property="og:type" content="website"><meta property="og:image" content="https://qizhi-learning-lab.onrender.com/media/book.svg"><style>
 :root{
@@ -77,7 +77,7 @@ const page = String.raw`<!doctype html><html lang="zh-CN"><head><meta charset="u
   --radius-lg:16px;
 }
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased}
+body{margin:0;font-family:Manrope,"Noto Sans SC",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit}
 button{cursor:pointer;border:0;transition:all .18s ease}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -183,7 +183,7 @@ function persist(){try{localStorage.setItem('qizhi-v1',JSON.stringify(state))}ca
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;setTimeout(()=>{$('toast').hidden=true},3200)}
 function log(type,detail){state.logs.unshift({type,detail,time:new Date().toISOString()});state.logs=state.logs.slice(0,100);persist()}
 function nav(){const items=[['home','▦','学习概览'],...modules.map(m=>m.slice(0,3)),['library','▱','课程资料库'],['records','◷','学习档案']];$('navigation').innerHTML=items.map(m=>'<button class="nav '+(active===m[0]?'active':'')+'" data-nav="'+m[0]+'"><span class="icon">'+m[1]+'</span>'+m[2]+'</button>').join('');document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>go(b.dataset.nav));$('crumb').textContent=items.find(m=>m[0]===active)?.[2]||'概览'}
-function go(id){document.querySelectorAll('[data-save]').forEach(el=>{state.notes[el.dataset.save]=el.value});persist();active=id;nav();render();window.scrollTo({top:0,behavior:'smooth'})}
+function go(id){document.querySelectorAll('[data-save]').forEach(el=>{state.notes[el.dataset.save]=el.value});persist();active=id;nav();render();window.scrollTo({top:0,behavior:'instant'})}
 function hero(k,title,sub,action=''){return '<div class="hero"><div><div class="eyebrow">'+k+'</div><h1>'+title+'</h1><p>'+sub+'</p></div>'+action+'</div>'}
 let home;
 const prompts={diagnose:'我认为两根弹簧只要同时连接一个物体，等效刚度就一定是 k₁+k₂。请先追问我的判断依据。',experiment:'为什么要测20次全振动的总时间？请用提问引导我分析计时误差。',code:'请帮我理解这段代码的问题，先给一个能暴露错误的测试思路：\nint a[5]={1,2,3,4,5};\nfor(int i=0;i<=5;i++) printf("%d",a[i]);',course:'请根据资料库中单自由度振动的资料，安排一个包含前置知识和复测题的补学计划。',teach:'我来讲解：单摆的周期只与摆长有关，摆得越高周期也不会变化。请追问我忽略了什么条件。',evidence:'请区分“在小角度近似下周期与振幅近似无关”和“任何振幅下周期都相同”这两个表述。',project:'我要设计一台总质量5kg、轮径100mm的轮式教学机器人。请先帮我识别电机选型还缺哪些输入。'};

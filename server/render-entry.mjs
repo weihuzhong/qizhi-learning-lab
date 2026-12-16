@@ -1,3 +1,4 @@
+import { notFoundPage } from '../worker/studio/not-found.js';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { readFile } from 'node:fs/promises';
@@ -224,7 +225,7 @@ createServer(async (req, res) => {
     const asset = assets.get(url.pathname);
     if(!asset&&req.headers.accept?.includes('text/html')&&req.method==='GET'){
       res.writeHead(404,{'content-type':'text/html; charset=utf-8'});
-      return res.end('<html lang="zh-CN"><title>页面未找到 · 启知未来</title><main style="padding:12%;color:#153e34"><img width="52" src="/media/book.svg"><h1>找不到这个页面</h1><a href="/">返回启知未来</a></main></html>');
+      return res.end(notFoundPage);
     }
     if (!asset || req.method === 'POST') return json(res, 404, { error: '页面不存在' });
     res.writeHead(200, {
