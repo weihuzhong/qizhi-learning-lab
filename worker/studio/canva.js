@@ -168,13 +168,14 @@ export function createCanvaLibrary(){
  function markup(){
   return `<section class="q-box cv-library" aria-label="可画 PPT 模板库">
    <h3>可画 PPT 模板库</h3>
-   <p>在可画查看整套设计，下载为 PowerPoint（.pptx），再导入本机套用教案。</p>
+   <p>从可画下载 PDF 或 PPTX，也可直接导入图片。文件在本机处理，不消耗 AI 额度。</p>
    <div class="cv-tabs">${groups.map(([name],i)=>'<button type="button" data-cvgroup="'+i+'" aria-pressed="'+(group===i)+'">'+name+'</button>').join('')}</div>
    <div class="cv-list"></div>
    <small>模板在可画官网打开，登录、费用和使用范围以<a href="https://www.canva.cn/policies/content-license-agreement/" target="_blank" rel="noopener noreferrer">可画授权</a>为准。</small>
-   <div class="cv-file"><label class="btn" for="cvFile">导入可画 PPTX<input type="file" id="cvFile" accept=".pptx"></label>
+   <label class="cv-scan"><input id="cvScan" type="checkbox"> PDF 有文字漏识别时，勾选后重新导入，按图片识别整页</label>
+   <div class="cv-file"><label class="btn" for="cvFile">导入模板<input type="file" id="cvFile" multiple accept=".pptx,.pdf,.png,.jpg,.jpeg,.webp"></label>
    <span id="cvName"></span><button type="button" class="btn small" id="cvClear">移除</button></div>
-   <div id="cvOptions"></div><p id="cvStatus" role="status"></p>
+   <small>PDF、16∶9 PPTX 或多张 PNG / JPG / JPEG / WebP。PDF 和图片最多 30 页，总计 30 MB。扫描件会自动识别中英文，请核对文字。纸张比例以首页为准。</small><div id="cvOptions"></div><p id="cvStatus" role="status"></p>
   </section>`;
  }
  function bind(getPages){
@@ -191,9 +192,33 @@ export function createCanvaLibrary(){
   list();
   function controls(){
    options.replaceChildren();$('cvClear').hidden=!source;
-   $('cvName').textContent=source?filename+' · '+source.slides.length+' 页':'16∶9，最多 30 MB。仅保留到本次刷新。';
+   $('cvName').textContent=source?filename+' · '+source.slides.length+' 页':'模板仅保留到本次刷新。';
    status.textContent='';
    if(!source)return;
+   if(source.converted){
+    const info=document.createElement('p'),empty=source.slides.filter(s=>!s.lines.length).map(s=>s.i+1);
+    info.textContent='已生成可下载的 PPTX，共 '+source.slides.reduce((n,s)=>n+s.lines.length,0)+' 个独立文本框。图片与装饰合并为每页背景图。'+(source.scans?'其中 '+source.scans+' 页使用图片识别，请核对文字和底图。':'')+(empty.length?'第 '+empty.join('、')+' 页未识别到文字，仅保留图片，可另行套用教案。':'');
+    options.append(info);
+    const edit=document.createElement('details'),summary=document.createElement('summary'),select=document.createElement('select');
+    summary.textContent='核对与修改识别文字';select.className='input';
+    select.setAttribute('aria-label','校对页码');
+    source.slides.forEach(s=>select.add(new Option('第 '+(s.i+1)+' 页 · '+s.lines.length+' 个文本框',s.i)));
+    const fields=document.createElement('div');
+    function show(){
+     fields.replaceChildren();
+     for(const [i,l] of source.slides[Number(select.value)].lines.entries()){
+      const row=document.createElement('input');row.className='input';row.maxLength=2000;row.value=l.text;row.setAttribute('aria-label','文本框 '+(i+1));row.oninput=()=>{l.text=row.value};fields.append(row);
+     }
+    }
+    const add=document.createElement('button');add.type='button';add.className='btn small';add.textContent='添加文本框';
+    add.onclick=()=>{
+     const s=source.slides[Number(select.value)];
+     if(s.lines.length>=600)return;
+     s.lines.push({text:'',x:s.width*.08,y:s.height*(.1+.09*(s.lines.length%9)),w:s.width*.8,h:s.height*.08,font:s.height*.05,angle:0});
+     show();fields.lastChild.focus();
+    };
+    select.onchange=show;show();edit.append(summary,select,fields,add);options.append(edit);
+   }
    const grid=document.createElement('div');grid.className='q-grid';options.append(grid);
    for(const [k,name] of Object.entries(fields)){
     const label=document.createElement('label');label.textContent=name+'取自';
@@ -207,25 +232,27 @@ export function createCanvaLibrary(){
    }
    const hint=document.createElement('small');
    hint.textContent='默认识别标题和一个正文框，其余示例文字会清空。可用 {{标题}}、{{正文}}、{{页码}} 指定位置。双栏页可写 {{正文1}} 和 {{正文2}}，分别放首行和其余内容。仅保留所选页的普通图形及 PNG、JPG 图片，不含母版背景、图表、动画和视频。';
+   if(source.converted)hint.textContent='下载原稿可保留当前文字。套用教案时，按所选页的背景和文字风格重新排列标题与正文。';
    options.append(hint);
    const actions=document.createElement('div');actions.className='q-actions';options.append(actions);
    function action(text,id,handle){
-    const b=document.createElement('button');b.type='button';b.className='btn'+(id==='cvSave'?' primary':'');b.id=id;b.textContent=text;
+    const b=document.createElement('button');b.type='button';b.className='btn'+(id==='cvSave'||id==='cvDownload'?' primary':'');b.id=id;b.textContent=text;
     b.onclick=async()=>{
      if(busy)return;
      busy=true;b.disabled=true;status.textContent='正在整理模板页面…';
      try{await handle();status.textContent=''}catch(e){status.textContent=e.message||'套版失败，请检查所选模板页。'}
      finally{busy=false;b.disabled=false}
     };
-    actions.append(b);
+    if(id==='cvDownload')options.insertBefore(b,grid);else actions.append(b);
    }
-   if(location.protocol!=='file:')action('预览模板原件','cvOriginal',()=>previewOffice(filename,async()=>source.buffer.slice(0)));
+   if(source.converted)action('下载可编辑 PPTX','cvDownload',async()=>exportBlob(await convertedDeck(source),filename));
+   if(location.protocol!=='file:')action(source.converted?'预览转换结果':'预览模板原件','cvOriginal',()=>previewOffice(filename,async()=>source.converted?(await convertedDeck(source)).arrayBuffer():source.buffer.slice(0)));
    if(!getPages){
     action(lessonForBrief()?'用当前教案制作 PPT':'前往备课','cvGo',()=>{prepTab=lessonForBrief()?'slides':'preview';go('prep')});
     status.textContent='导入成功。确认教案后进入“制作 PPT”，即可预览并下载套版课件。';return;
    }
    async function merged(){
-    const result=await mergeCanva(source,getPages(),slots);
+    const result=source.converted?await convertedDeck(source,getPages(),slots):await mergeCanva(source,getPages(),slots);
     if(!root.isConnected)throw Error('页面已切换，请重新操作。');
     return result;
    }
@@ -236,17 +263,28 @@ export function createCanvaLibrary(){
    status.textContent='使用下方课件的最新标题、正文与教师备注。请核对图片与文字位置，常规下载仍使用本机版式。';
   }
   input.onchange=async()=>{
-   const file=input.files[0];if(!file||busy)return;
+   const files=Array.from(input.files);if(!files.length||busy)return;
+   const file=files[0];busy=true;input.disabled=true;$('cvClear').disabled=true;
    try{
-    if(!/\.pptx$/i.test(file.name)||file.size>30*1024*1024)throw Error('请选择不超过 30 MB 的 PPTX 文件。');
+    const kind=templateInput(files);
     status.textContent='正在识别可编辑文本框…';
-    const buffer=await file.arrayBuffer(),data=readCanvaFile(buffer);
+    let data;
+    if(kind==='pptx'){
+     const buffer=await file.arrayBuffer();
+     data={...readCanvaFile(buffer),buffer};
+    }else{
+     data=await convertTemplate(files,kind,message=>{
+      if(!root.isConnected)throw Error('页面已切换，请重新导入。');
+      status.textContent=message;
+     },$('cvScan').checked);
+    }
     if(!root.isConnected)return;
     const valid=data.slides.filter(s=>s.main),body=valid.slice(1).sort((a,b)=>b.main.area-a.main.area)[0]||valid[0];
-    source={...data,buffer};filename=file.name;slots={cover:valid[0].i,body:body.i,question:body.i,compare:body.i};
+    source=data;filename=data.converted?safeName(file.name.replace(/\.[^.]+$/,''))+'_可编辑.pptx':file.name;
+    slots={cover:valid[0].i,body:body.i,question:body.i,compare:body.i};
     controls();
-   }catch(e){status.textContent=(e.message?.includes('请')?e.message:'无法识别文件，请使用未加密的可画 PPTX。')+(source?' 已保留上一份模板。':'')}
-   finally{input.value=''}
+   }catch(e){status.textContent=(e.message?.includes('请')?e.message:'无法识别文件，请检查格式和文件内容。')+(source?' 已保留上一份模板。':'')}
+   finally{busy=false;input.value='';input.disabled=false;if(root.isConnected)$('cvClear').disabled=false}
   };
   $('cvClear').onclick=()=>{source=null;slots=null;filename='';controls()};
   controls();

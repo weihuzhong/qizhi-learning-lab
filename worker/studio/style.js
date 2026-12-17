@@ -48,6 +48,14 @@ body:not(.q-home) :is(.btn,.nav):not(:disabled):active{transform:scale(.98)}
 .cv-library .q-grid{margin-block:16px}
 .cv-library :is(label,select){min-width:0;max-width:100%}
 .cv-library .q-actions{margin-top:16px}
+#cvOptions details{margin:14px 0}
+#cvOptions details .input{display:block;width:100%;margin:8px 0}
+#cvOptions details>div{max-height:320px;overflow:auto}
+#cvOptions details button{margin-top:8px}
+#cvOptions summary{cursor:pointer;color:var(--accent)}
+.cv-library .cv-scan{display:flex;align-items:center;gap:8px;margin-top:15px;font-size:14px}
+.cv-library #cvScan{width:16px;height:16px;flex:none;accent-color:var(--accent)}
+#cvName{min-width:0;overflow-wrap:anywhere}
 .cv-library #cvStatus:empty{display:none}
 .q-resources h1{font:600 30px/36px var(--notebook-serif);margin:0}
 .q-gallery *{box-sizing:border-box}

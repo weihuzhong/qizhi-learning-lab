@@ -25,7 +25,7 @@ await copyFile('worker/office-preview.html','public/office-preview.html');
 
 import {extras} from '../worker/studio/files.js';
 import {createHash} from 'node:crypto';
-for(const [file,,source] of extras)await copyFile(source,'public/'+file);
+for(const [file,,source] of extras){await mkdir('public/'+file.slice(0,file.lastIndexOf('/')),{recursive:true});await copyFile(source,'public/'+file)}
 const shell=['/','/vendor/pptx.js','/vendor/docx.js','/vendor/zip.js','/media/classroom-cover.jpg',...extras.filter(([file])=>file.startsWith('media/')).map(([file])=>'/'+file)];
 const digest=createHash('sha256');
 for(const route of shell)digest.update(await readFile('public'+(route==='/'?'/index.html':route)));
