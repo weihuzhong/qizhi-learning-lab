@@ -159,3 +159,18 @@ test('trial only sends the limited lesson, never raw context or personal credent
  assert.equal(result.status,200);
  assert.equal(result.data.lesson.title,template.title);
 });
+
+test('polling live balances does not consume the key management limit',async()=>{
+ const store=new Store(),a=await register(createCloudApi(store),'livebalance');
+ const model=createUserModel(store,{vaultSecret,fetcher:balanceFetcher});
+ const saved=await run(model.handle,'cloud/model',{apiKey:keyA},a.cookie);
+ for(let i=0;i<24;i++){
+  const res=await run(model.handle,'cloud/model/balance',{},a.cookie);
+  assert.equal(res.status,200);
+  assert.equal(res.data.userId,a.data.user.id);
+  assert.equal(res.data.verifiedAt,saved.data.verifiedAt);
+  assert.equal(res.data.balance.items[0].total,'12.34');
+ }
+ assert.equal((await run(model.handle,'cloud/model/remove',{},a.cookie)).status,200);
+ assert.equal((await run(model.handle,'cloud/model/balance',{},a.cookie)).status,428);
+});

@@ -41,7 +41,11 @@ export function installDeck(){
   ['东方书韵','493528','FAF4E8','A23A26','EFDFC6','SimSun'],
   ['未来实验室','DFEEFF','102545','55D5D0','203B5B','Microsoft YaHei'],
   ['温暖成长','792F47','FFF6F1','DE7E79','F6DFDB','Microsoft YaHei'],
-  ['极简学术','182842','FFFFFF','375992','E9EFF7','Microsoft YaHei']
+  ['极简学术','182842','FFFFFF','375992','E9EFF7','Microsoft YaHei'],
+  ['杂志排版','272321','FFF9EE','BD412B','F4DDCC','SimSun','folio'],
+  ['现代公开课','183D88','F8FBFF','D7ED69','B2D2FF','Microsoft YaHei','lecture'],
+  ['国风人文','214D48','FAF6EA','C55037','C4D8CA','SimSun','landscape'],
+  ['明快小学','203558','FFFEF7','FFC64D','FFF0BF','Microsoft YaHei','primary']
  ];
  let current=0,assetCache={},images={},sessionId='',online=new URLSearchParams(location.search).has('ppt');
  const id=()=>JSON.stringify([T().lesson?.title,T().lesson?.phases,T().lesson?.objectives,T().lesson?.homework,T().lessonBrief?.grade,T().lessonBrief?.subject]);
@@ -49,7 +53,7 @@ export function installDeck(){
   const key=id();
   if(sessionId!==key){current=0;images={};sessionId=key}
   const saved=T().quickDeck;
-  if(saved?.key!==key||!Array.isArray(saved.pages))T().quickDeck={key,pages:lessonPages(T().lesson,T().lessonBrief||T().brief),theme:0,edition:2};
+  if(saved?.key!==key||!Array.isArray(saved.pages))T().quickDeck={key,pages:lessonPages(T().lesson,T().lessonBrief||T().brief),theme:T().pptTemplate??6,edition:2};
   return T().quickDeck;
  }
  function compose(d,n){
@@ -150,22 +154,45 @@ export function installDeck(){
   <label>更换本页配图（将使用图文布局）<input type="file" class="input" id="qPic" accept="image/png,image/jpeg,image/webp"></label>
   <small>本页改写使用已绑定的个人 DeepSeek 额度，确认采纳后才会替换学生内容。原蓝金风格可在在线初稿的风格栏填写“蓝金讲义”。</small></section>`;
  };
+ function gallery(){
+  const selected=lessonForBrief()?deck().theme:T().pptTemplate??6;
+  return '<section class="instant-gallery"><h3>内置课件模板</h3><p>启知未来原创 · '+(lessonForBrief()?'点击即可套用当前教案，保留已编辑内容。':'先选风格，完成教案后自动套用。')+'</p><div>'+themes.slice(6).map(([name],i)=>'<button type="button" data-instant="'+(i+6)+'" aria-pressed="'+(selected===i+6)+'"><div class="q-mini" aria-hidden="true"></div>'+name+'</button>').join('')+'</div></section>';
+ }
+ function bindGallery(){
+  const cover=lessonForBrief()?deck().pages[0]:{title:'课程标题',body:'年级 · 学科'};
+  document.querySelectorAll('[data-instant]').forEach(btn=>{
+   const i=Number(btn.dataset.instant);
+   btn.setAttribute('aria-pressed',String(i===(lessonForBrief()?deck().theme:T().pptTemplate??6)));
+   paint(btn.firstChild,classroomScene({...cover,layout:'封面'},0,1,themes[i]));
+   btn.onclick=()=>{
+    T().pptTemplate=i;
+    if(lessonForBrief()){
+     deck().theme=i;online=false;prepTab='slides';saveTeaching();
+     if(active!=='prep')go('prep');
+     else { $('qTheme').value=i;preview();bindGallery() }
+     $('qCanvas')?.scrollIntoView({block:'center'});
+    }else{saveTeaching();go('prep');toast('已选择'+themes[i][0]+'，完成教案后可在课件中查看')}
+   };
+  });
+ }
  const prior=render;
  render=function(){
   prior();
   bindId('qOnline',()=>{online=true;render()});bindId('qLocal',()=>{online=false;render()});
   if(active==='templates'){
    const container=document.querySelector('.q-resources');
-   container?.querySelector('h1')?.insertAdjacentHTML('afterend',library.markup());
+   container?.querySelector('h1')?.insertAdjacentHTML('afterend',gallery()+'<details class="cv-open"><summary>可画官网模板与自有 PPTX 导入</summary>'+library.markup()+'</details>');
+   bindGallery();
    library.bind();
   }
   if(!$('qCanvas'))return;
+  $('cvPanel').insertAdjacentHTML('beforebegin',gallery());bindGallery();
   library.bind(()=>deck().pages);
   if(!$('cvClear').hidden)$('cvPanel').open=true;
   const d=deck(),p=d.pages[current];preview();
   document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{current=Number(b.dataset.pg);render()});
   const update=()=>{saveTeaching();preview()};
-  $('qTheme').onchange=e=>{d.theme=Number(e.target.value);update()};
+  $('qTheme').onchange=e=>{T().pptTemplate=d.theme=Number(e.target.value);update();bindGallery()};
   $('qLayout').onchange=e=>{p.layout=e.target.value;delete p.art;update()};
   for(const k of ['title','body','notes'])$('q'+k[0].toUpperCase()+k.slice(1)).oninput=e=>{p[k]=e.target.value;update()};
   bindId('qPresent',()=>{

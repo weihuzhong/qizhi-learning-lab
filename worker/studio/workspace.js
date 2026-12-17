@@ -191,7 +191,7 @@ export function installStudio({showPack,pilot}){
     const {lesson}=await api('lesson/trial',{brief});
     generating=false;
     if(!sameLessonScope(brief,T().brief))return toast('课题已切换，已保留当前内容');
-    confirmLesson(normaliseLesson(lesson),brief,'平台试用 · 待核对');
+    confirmLesson(normaliseLesson(lesson),brief,'平台试用 · 待核对');meter.free('使用平台试用 1 次');
    }catch(e){toast(e.message)}finally{generating=false;render()}
   });
   bindId('qQuick',()=>{
@@ -204,7 +204,7 @@ export function installStudio({showPack,pilot}){
     if(t&&!b.resources)b.resources=t.materials;
     const fraction=fractionLesson(b);
     const initial=isFloat?clone(sample):t?templateLesson(t):fraction||quickLesson(b);
-    confirmLesson(adaptLesson(initial,mode).lesson,b,t||isFloat||fraction?'本机原创模板':'本机通用框架 · 请补充教材案例');
+    confirmLesson(adaptLesson(initial,mode).lesson,b,t||isFloat||fraction?'本机原创模板':'本机通用框架 · 请补充教材案例');meter.free('本机起草');
    }catch(e){toast(e.message)}
   });
   bindId('qAdaptChosen',()=>adapt({}));

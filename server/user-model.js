@@ -30,12 +30,12 @@ export function createUserModel(store,{vaultSecret,model='deepseek-flash',fetche
   if(typeof d.is_available!=='boolean'||!Array.isArray(d.balance_infos))fail('DeepSeek余额响应无效，请稍后重试',502);
   return {available:d.is_available,items:d.balance_infos.filter(x=>['CNY','USD'].includes(x.currency)).map(x=>({currency:x.currency,total:String(x.total_balance).slice(0,40)})).slice(0,2),checkedAt:new Date().toISOString()};
  }
- async function limit(id){const path='rate/model-binding/'+id+'/'+Math.floor(Date.now()/600000);for(let n=0;n<5;n++){const old=await store.getWithMetadata(path,{type:'json'});if((old?.data?.count||0)>=20)fail('操作频繁，请10分钟后再试',429);const r=await store.setJSON(path,{count:(old?.data?.count||0)+1},old?{onlyIfMatch:old.etag}:{onlyIfNew:true});if(r.modified)return;}fail('请求冲突，请稍后重试',409);}
+ async function limit(id,read){const path=(read?'rate/model-balance/':'rate/model-binding/')+id+'/'+Math.floor(Date.now()/600000);for(let n=0;n<5;n++){const old=await store.getWithMetadata(path,{type:'json'});if((old?.data?.count||0)>=(read?120:20))fail('操作频繁，请10分钟后再试',429);const r=await store.setJSON(path,{count:(old?.data?.count||0)+1},old?{onlyIfMatch:old.etag}:{onlyIfNew:true});if(r.modified)return;}fail('请求冲突，请稍后重试',409);}
  async function handle(req){try{const url=new URL(req.url);if(req.method==='POST'&&req.headers.get('origin')!==url.origin)fail('来源不匹配',403);const u=await user(req),path=url.pathname;
   if(path==='/api/cloud/model'&&req.method==='GET')return json(await binding(u.id));
-  if(req.method!=='POST')fail('请使用POST',405);await limit(u.id);
+  if(req.method!=='POST')fail('请使用POST',405);await limit(u.id,path==='/api/cloud/model/balance');
   if(path==='/api/cloud/model/remove'){await store.delete(credentialPath(u.id));return json(summary(null));}
-  if(path==='/api/cloud/model/balance'){const env=await forUser(u.id);return json({balance:await checkBalance(env.LLM_API_KEY)});}
+  if(path==='/api/cloud/model/balance'){const record=await store.get(credentialPath(u.id),{type:'json'});if(!record)fail('请先绑定个人密钥',428);return json({userId:u.id,verifiedAt:record.verifiedAt,balance:await checkBalance(unseal(record.sealed,u.id))});}
   if(path==='/api/cloud/model/test'){
    const env=await forUser(u.id);
    let response;

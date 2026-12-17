@@ -1,6 +1,19 @@
 import {landingStyle} from './landing-style.js';
 export const visual=`<style>
 ${landingStyle}
+.credit-meter:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;padding:12px 16px;background:#eff4e9;color:#234939;border-radius:10px;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.credit-meter label{display:flex;align-items:center;gap:7px;cursor:pointer;margin:0}
+.credit-meter input{width:17px;height:17px;margin:0;accent-color:#215741}
+.credit-meter small{flex-basis:100%;font-size:14px}
+.instant-gallery{margin:20px 0}
+.instant-gallery p{font-size:14px;margin:6px 0 14px}
+.instant-gallery>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.instant-gallery button{padding:5px 5px 9px;border:1px solid #ddd8cb;border-radius:8px;background:#fffefa;color:#26463c;font:600 14px/1.4 var(--notebook-serif);cursor:pointer;min-width:0}
+.instant-gallery button:hover,.instant-gallery button[aria-pressed=true]{border-color:#275f48;box-shadow:0 0 0 1px #275f48;background:#edf4eb}
+.instant-gallery button[aria-pressed=true]:after{content:' ✓'}
+.instant-gallery .q-mini{margin-bottom:9px;text-align:left;letter-spacing:normal;font-weight:400}
+@media(max-width:900px){.instant-gallery>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 body:not(.q-home) :is(.pm-hero,.studio2-banner){background:var(--surface)!important;color:var(--ink);border-color:var(--line)}
 body:not(.q-home) .studio2-banner :is(h1,h2,h3,p,span){color:var(--ink)}
 body:not(.q-home) :is(button,input,textarea,select){font-family:inherit}

@@ -57,7 +57,7 @@ export function classroomSequence(p,b){
 }
 
 export function classroomScene(page,index,total,theme,photo){
- const [,ink,paper,pop,wash,font]=theme;
+ const [,ink,paper,pop,wash,font,style]=theme;
  const dark=page.layout==='提问',bg=dark?ink:paper,fg=dark?paper:ink;
  const night=ink==='DFEEFF',light=dark===night;
  const accent=light?(ink==='123F36'?'19755D':fg):pop;
@@ -76,6 +76,46 @@ export function classroomScene(page,index,total,theme,photo){
  const {title,body,layout}=page,art=page.art;
  const num=i=>String(i).padStart(2,'0');
  const label=({passage:'原创短文',water:'观察记录',clay:'观察',quarter:'读图',half:'比较',equal:'验证',third:'核对',unequal:'观察'})[art]||({封面:'课堂导入',提问:'想一想',步骤:'动手试试',对照:'比一比',要点:'读一读',推理图:'找联系',记录表:'记一记'})[layout];
+ const circle=(x,y,d,c)=>nodes.push({x,y,w:d,h:d,c,circle:true});
+ if(style&&layout==='封面'&&!photo){
+  if(style==='folio'){
+   rect(70,68,1140,5,ink);rect(70,629,1140,2,ink);
+   txt('课 堂 讲 义',72,93,620,52,30,true);
+   txt(num(index+1),860,118,365,280,210,true,pop);
+   rect(836,73,2,556,ink);
+   txt(title,68,192,738,254,94,true);txt(body,72,468,730,150,34);
+   for(let i=0;i<9;i++)rect(866+i*40,446,18,163,pop);
+  }else if(style==='lecture'){
+   rect(0,0,1280,720,ink);
+   for(let i=0;i<5;i++)poly([[832+i*70,720],[1190,52+i*117],[1244,52+i*117],[886+i*70,720]],i===4?pop:wash);
+   rect(74,80,56,10,pop);txt('公 开 课',153,64,400,56,30,true,paper);
+   txt(title,72,173,820,255,90,true,paper);txt(body,76,461,740,197,37,false,paper);
+  }else if(style==='landscape'){
+   circle(940,110,175,pop);
+   for(let i=0;i<3;i++){
+    const pts=[[0,720]];
+    for(let x=0;x<=1280;x+=10){
+     const y=620+i*44-(315-i*64)*Math.exp(-(((x-1040-i*105)/285)**2))+18*Math.sin(x/60+i)+5*Math.cos(x/18);
+     pts.push([x,Math.min(y,718)]);
+    }
+    poly([...pts,[1280,720]],[wash,'70958A',ink][i]);
+   }
+   rect(78,79,7,51,pop);txt('课 堂 研 读',105,83,520,54,29,true);
+   txt(title,72,166,758,232,89,true);txt(body,79,410,670,165,32);
+  }else{
+   rect(0,0,1280,720,wash);rect(45,45,1190,630,paper);
+   circle(859,108,162,pop);rect(1032,108,151,162,'6EAD97');
+   poly([[860,456],[1021,283],[1021,456]],'668FDD');
+   circle(1031,294,162,'F28B72');rect(860,470,325,125,pop);
+   txt('探 索 课 堂',101,103,580,60,34,true);
+   txt(title,98,202,720,241,85,true);txt(body,102,469,712,175,35);
+  }
+  return {nodes,font,bg};
+ }
+ if(style==='folio')rect(80,90,1120,3,fg);
+ if(style==='lecture'){rect(0,0,19,720,dark?pop:ink);rect(19,0,7,220,pop)}
+ if(style==='landscape'){circle(1172,655,33,pop);rect(80,671,1064,2,fg)}
+ if(style==='primary'){circle(975,46,28,pop);rect(1014,46,28,28,'6EAD97')}
  rect(80,58,30,8,pop);txt(label,125,42,540,44,25,true,accent);
  txt(num(index+1)+'   /   '+num(total),1058,43,162,42,24,true,accent);
  function strip(x,y,w,count,filled,ratio){
@@ -170,7 +210,14 @@ export function classroomScene(page,index,total,theme,photo){
     txt(bits[0],80,306,1118,190,51,true);
     txt(bits[1],80,523,1118,135,33,false,night?ink:'D4ECE2');
    }else{
-    rect(80,245,86,9,pop);txt(body,80,306,1118,334,46,true);
+    if(style==='folio'){
+     rect(80,248,3,385,pop);txt(body,135,270,1040,370,47);
+    }else if(style==='lecture'||style==='primary'){
+     rect(80,250,1120,375,dark?paper:wash);rect(80,250,12,375,pop);
+     txt(body,131,296,1016,306,46,true,ink);
+    }else{
+     rect(80,245,86,9,pop);txt(body,80,306,1118,334,46,true);
+    }
    }
   }
  }

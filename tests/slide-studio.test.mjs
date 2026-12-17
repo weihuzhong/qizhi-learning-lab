@@ -48,3 +48,19 @@ test('structured DeepSeek call carries teaching rubric, subject and untrusted ma
  assert.match(sent.messages[0].content,/等长条形图/);assert.doesNotMatch(sent.messages[0].content,/一段用户课文/);
  assert.equal(sent.messages[1].role,'user');
 });
+test('instant covers retain editable lesson text in four distinct layouts',()=>{
+ const pages=lessonPages(fractionLesson(brief),brief);
+ const covers=new Set();
+ for(const style of ['folio','lecture','landscape','primary']){
+  for(const [i,page] of pages.entries()){
+   const {nodes}=classroomScene(page,i,pages.length,[...theme,style]);
+   for(const a of nodes)assert.ok(a.x>=0&&a.y>=0&&a.x+a.w<=1280&&a.y+a.h<=720);
+   if(i===0){
+    assert.ok(nodes.some(n=>n.value===page.title));
+    assert.ok(nodes.some(n=>n.value===page.body));
+    covers.add(JSON.stringify(nodes));
+   }
+  }
+ }
+ assert.equal(covers.size,4);
+});
