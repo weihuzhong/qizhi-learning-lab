@@ -29,7 +29,7 @@ export default {async fetch(request,env){
  if(url.pathname.startsWith('/api/deck/'))return json({error:'旧版课件接口已停用，请在“制作 PPT”页面提交整稿后台任务。',code:'PPTMASTER_ENDPOINT_RETIRED'},410);
  if(url.pathname.startsWith('/api/lesson/'))return stagedApi(request,env);
  if(url.pathname==='/api/lesson')return teachingApi(request,env);
- if(url.pathname==='/api/status')return json({trial:env.TRIAL_AVAILABLE===true,configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-4.8.0",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
+ if(url.pathname==='/api/status')return json({trial:env.TRIAL_AVAILABLE===true,configured:env.USER_MODEL_CONFIGURED===true,authenticated:env.USER_AUTHENTICATED===true,billingMode:'personal-key',model:env.LLM_MODEL||null,version:"studio-4.9.0",originalFiles:env.USER_ORIGINAL_FILES===true,presentation:{engine:"ppt-master",mode:onlinePptEnabled?"server-execution":"deployment-pending",automaticExecution:onlinePptEnabled}});
  if(url.pathname==='/api/chat'){
   if(request.method!=='POST')return json({error:'仅接受POST请求'},405);
   if(request.headers.get('origin')!==url.origin)return json({error:'来源不匹配'},403);

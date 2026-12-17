@@ -54,3 +54,36 @@ test('original and remixed exports use separate native text objects and maintain
   assert.equal(slides[0].notes,'讲课备注');
  }finally{delete globalThis.window;delete globalThis.document}
 });
+
+import {analyseTemplate,templatePlan,templateRegions} from '../worker/studio/template-layout.js';
+const textLine=(text,cx,y,font,w)=>({text,x:cx-w/2,y:y-font*.6,w,h:font*1.2,font,color:'272220'});
+function sheet(lines){return {width:1440,height:810,lines,title:lines[0],main:lines[1]}}
+const cover=sheet([textLine('CLASSROOM PRESENTATION',720,239,42,600),textLine('课堂展示通用课件',720,347,128,1024),
+ ...['教育','课件','汇报','展示'].map((s,i)=>textLine(s,570+i*100,460,32,64)),textLine('主讲人：张小可',720,577,25,180)]);
+const trio=sheet([textLine('作业概况',720,104,68,272),textLine('Operation overview',720,164,21,190),
+ ...[322,720,1118].flatMap((x,i)=>[textLine('主要内容',x,i===1?627:578,28,112),
+ textLine('第一行文字',x,i===1?668:619,18,255),textLine('第二行文字',x,i===1?697:648,18,205)])]);
+const inside=sheet([textLine('原始标题',720,117,59,230),textLine('教学内容',720,400,34,619)]);
+const lesson=[{title:'生活中的物理现象',body:'八年级 · 物理\n40 分钟'},{title:'学习目标',body:'摩擦力：观察现象。\n杠杆：用实验解释。\n惯性：指出原理。'},{title:'小结',body:'请你举例解释。'}];
+test('existing PDFs retain centered cover hierarchy and replace the speaker name',()=>{
+ const boxes=templateRegions(cover,lesson[0],analyseTemplate(cover),0,true);
+ assert.deepEqual(boxes.map(b=>b.value),['CLASSROOM PRESENTATION','生活中的物理现象','八年级 · 物理','40 分钟']);
+ assert.equal(boxes[1].face,'Noto Serif CJK SC');assert.ok(boxes[1].size>100);
+ assert.ok(boxes.every(b=>b.align==='center'&&Math.abs(b.x+b.w/2-720)<2));
+ assert.ok(Math.abs(boxes.at(-1).y+boxes.at(-1).h/2-577)<2);
+});
+test('automatic selection and page overrides preserve the original staggered captions',()=>{
+ const source={slides:[cover,trio,inside]};
+ assert.deepEqual(templatePlan(source,lesson).map(x=>x.index),[0,1,2]);
+ const picks=new WeakMap([[lesson[1],2]]);
+ assert.equal(templatePlan(source,lesson,{picks})[1].index,2);
+ const boxes=templateRegions(trio,lesson[1],analyseTemplate(trio),1,true);
+ assert.equal(boxes.length,8);
+ for(const [i,x] of [322,720,1118].entries()){
+  const h=boxes[2+i*2],body=boxes[3+i*2];
+  assert.equal(h.value,['摩擦力','杠杆','惯性'][i]);
+  assert.ok(Math.abs(h.x+h.w/2-x)<2&&h.y>530&&h.y+h.h<=body.y);
+  assert.ok(body.y+body.h<810);
+ }
+ assert.ok(boxes[4].y>boxes[2].y+40);
+});

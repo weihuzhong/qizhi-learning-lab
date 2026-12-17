@@ -24,3 +24,8 @@ for(const name of pdfFiles){
  const type=/\.m?js$/.test(name)?'text/javascript':name.endsWith('.wasm')?'application/wasm':name.includes('LICENSE')?'text/plain':'application/octet-stream';
  extras.push(['vendor/pdf/'+name,type,base+name]);
 }
+const serif='node_modules/@fontsource-variable/noto-serif-sc/';
+for(const file of readdirSync(new URL('../../'+serif+'files/',import.meta.url))){
+ if(file.endsWith('.woff2'))extras.push(['vendor/serif/files/'+file,'font/woff2',serif+'files/'+file]);
+}
+extras.push(['vendor/serif/index.css','text/css',serif+'index.css'],['vendor/serif/LICENSE','text/plain',serif+'LICENSE']);

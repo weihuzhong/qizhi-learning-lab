@@ -166,18 +166,30 @@ export function createCanvaLibrary(changed){
  const groups=canvaCatalog(),fields={cover:'封面',body:'正文',question:'提问',compare:'对照'};
  let group=0,source,slots,filename='',busy=false;
  let enabled=false,originalName='',refreshControls,progress='';
+ let lastPages,lastPlan,lastSignature;
+ function planFor(pages){
+  const signature=JSON.stringify(pages.map(p=>[p.title,p.body,p.layout,slots.picks.get(p)]));
+  if(lastPages!==pages||signature!==lastSignature){
+   lastPlan=templatePlan(source,pages,slots);lastPages=pages;lastSignature=signature;
+  }
+  return lastPlan;
+ }
  function report(text){
   progress=text;
   const out=$('cvStatus');
   if(out)out.textContent=text;
  }
- function clear(){source=null;slots=null;filename=originalName='';enabled=false;refreshControls?.()}
+ function clear(){lastPages=lastPlan=null;source=null;slots=null;filename=originalName='';enabled=false;refreshControls?.()}
  function activate(data,name){
   const valid=data.slides.filter(s=>s.main),body=valid.slice(1).sort((a,b)=>b.main.area-a.main.area)[0]||valid[0];
   if(!body)throw Error('没有可用页面，请检查模板。');
-  source=data;originalName=name;enabled=true;
+  lastPages=lastPlan=null;source=data;originalName=name;enabled=true;
   filename=data.converted?safeName(name.replace(/\.[^.]+$/,''))+'_可编辑.pptx':name;
-  slots={cover:valid[0].i,body:body.i,question:body.i,compare:body.i};
+  if(data.converted){
+   data.serif=/莫兰迪|国风|宋体/.test(name)||/课堂展示通用课件/.test(data.slides[0].lines.map(l=>l.text).join('').replace(/\s/g,''));
+   slots={cover:-1,body:-1,question:-1,compare:-1};
+   Object.defineProperty(slots,'picks',{value:new WeakMap()});
+  }else slots={cover:valid[0].i,body:body.i,question:body.i,compare:body.i};
   for(const k of Object.keys(slots))if(Number.isInteger(data.slots?.[k])&&data.slides[data.slots[k]]?.main)slots[k]=data.slots[k];
   refreshControls?.();changed();
  }
@@ -227,7 +239,7 @@ export function createCanvaLibrary(changed){
     function show(){
      fields.replaceChildren();
      for(const [i,l] of source.slides[Number(select.value)].lines.entries()){
-      const row=document.createElement('input');row.className='input';row.maxLength=2000;row.value=l.text;row.setAttribute('aria-label','文本框 '+(i+1));row.oninput=()=>{l.text=row.value};fields.append(row);
+      const row=document.createElement('input');row.className='input';row.maxLength=2000;row.value=l.text;row.setAttribute('aria-label','文本框 '+(i+1));row.oninput=()=>{lastPages=null;l.text=row.value};fields.append(row);
      }
     }
     const add=document.createElement('button');add.type='button';add.className='btn small';add.textContent='添加文本框';
@@ -243,16 +255,17 @@ export function createCanvaLibrary(changed){
    for(const [k,name] of Object.entries(fields)){
     const label=document.createElement('label');label.textContent=name+'取自';
     const select=document.createElement('select');select.className='input';select.id='cv-'+k;
+    if(source.converted)select.add(new Option('自动匹配整套版式','-1'));
     for(const slide of source.slides){
      const option=new Option('第 '+(slide.i+1)+' 页 · '+(slide.main?slide.title.text.slice(0,18):'缺少独立文本框'),slide.i);
      option.disabled=!slide.main;select.add(option);
     }
-    select.value=String(slots[k]);select.onchange=()=>{slots[k]=Number(select.value);if(source.converted)source.slots={...slots};enabled=true;changed();status.textContent='已更新套版页面'};
+    select.value=String(slots[k]);select.onchange=()=>{lastPages=null;slots[k]=Number(select.value);if(source.converted)source.slots={...slots};enabled=true;changed();status.textContent='已更新套版页面'};
     label.append(select);grid.append(label);
    }
    const hint=document.createElement('small');
    hint.textContent='默认识别标题和一个正文框，其余示例文字会清空。可用 {{标题}}、{{正文}}、{{页码}} 指定位置。双栏页可写 {{正文1}} 和 {{正文2}}，分别放首行和其余内容。仅保留所选页的普通图形及 PNG、JPG 图片，不含母版背景、图表、动画和视频。';
-   if(source.converted)hint.textContent='下载原稿可保留当前文字。套用教案时，按所选页的背景和文字风格重新排列标题与正文。';
+   if(source.converted)hint.textContent='默认从整套模板匹配每一页。可在课件预览上方单独更换当前页版式。';
    options.append(hint);
    const actions=document.createElement('div');actions.className='q-actions';options.append(actions);
    function action(text,id,handle){
@@ -325,18 +338,42 @@ export function createCanvaLibrary(changed){
   disable(){enabled=false;shelf.reset();refreshControls?.()},
   name:()=>enabled?originalName:'',
   export:pages=>source.converted?convertedDeck(source,pages,slots):mergeCanva(source,pages,slots),
-  scene(page,n){
-   if(!enabled||!source?.converted)return;
-   const kind=n===0?'cover':page.layout==='提问'?'question':page.layout==='对照'?'compare':'body';
-   const src=source.slides[slots[kind]],scale=Math.min(1280/src.width,720/src.height);
-   const w=src.width*scale,h=src.height*scale,x=(1280-w)/2,y=(720-h)/2;
-   const nodes=[{x,y,w,h,photo:src.data}];
-   for(const box of templateRegions(src,page)){
-    const pos={x:x+box.x*scale,y:y+box.y*scale,w:box.w*scale,h:box.h*scale};
-    if(!src.lines.length)nodes.push({...pos,c:'FFFFFF'});
-    nodes.push({...box,...pos,size:box.size*scale});
+  picker(pages,n,paint,update){
+   const box=$('cvLayouts');if(!box)return;
+   box.hidden=!(enabled&&source?.converted);
+   if(box.hidden){box.replaceChildren();return}
+   const page=pages[n],plan=planFor(pages),selected=plan[n].index;
+   const label='第 '+(n+1)+' 页 · '+(slots.picks.has(page)?'手动选用':'当前匹配')+'原模板第 '+(selected+1)+' 页 · '+plan[n].layout.role;
+   if(box.page===page&&box.template===source&&box.querySelector('summary')){
+    box.querySelector('summary').textContent=label+'　更换版式';
+    box.querySelectorAll('[data-layout-index]').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.layoutIndex)===selected)));
+    box.ontoggle=()=>{if(box.open&&enabled&&source?.converted)draw()};
+    if(box.open)draw();
+    return;
    }
-   return {bg:'FFFFFF',font:'Microsoft YaHei',nodes};
+   box.page=page;box.template=source;
+   box.innerHTML='<summary></summary><button type="button" class="btn small">恢复自动匹配</button><div class="cv-pages"></div>';
+   box.querySelector('summary').textContent=label+'　更换版式';
+   box.querySelector('button').onclick=()=>{slots.picks.delete(page);box.open=false;update()};
+   function draw(){
+    const list=box.querySelector('.cv-pages');list.replaceChildren();
+    source.slides.forEach((src,i)=>{
+     const layout=analyseTemplate(src),b=document.createElement('button'),mini=document.createElement('div');
+     b.type='button';b.dataset.layoutIndex=i;b.setAttribute('aria-pressed',String(i===selected));
+     mini.className='q-mini';mini.setAttribute('aria-hidden','true');
+     paint(mini,templateScene(src,page,layout,n,source.serif));
+     b.append(mini,document.createTextNode((i+1)+' · '+layout.role));
+     b.onclick=()=>{slots.picks.set(page,i);box.open=false;update()};
+     list.append(b);
+    });
+   }
+   box.ontoggle=()=>{if(box.open&&enabled&&source?.converted)draw()};
+   if(box.open)draw();
+  },
+  scene(page,n,pages=[page]){
+   if(!enabled||!source?.converted)return;
+   const {src,layout}=planFor(pages)[n];
+   return templateScene(src,page,layout,n,source.serif);
   }
  };
 }
@@ -433,4 +470,16 @@ export function createTemplateShelf({use,clear,changed}){
  }
  window.addEventListener('qz-account',()=>sync());
  return {sync,save,reset(){savedId='';retry=null;draw()}};
+}
+
+export function templateScene(src,page,layout,n,serif){
+ const scale=Math.min(1280/src.width,720/src.height);
+ const w=src.width*scale,h=src.height*scale,x=(1280-w)/2,y=(720-h)/2;
+ const nodes=[{x,y,w,h,photo:src.data}];
+ for(const box of templateRegions(src,page,layout,n,serif)){
+  const pos={x:x+box.x*scale,y:y+box.y*scale,w:box.w*scale,h:box.h*scale};
+  if(!src.lines.length)nodes.push({...pos,c:'FFFFFF'});
+  nodes.push({...box,...pos,size:box.size*scale,tracking:box.tracking*scale});
+ }
+ return {bg:'FFFFFF',font:'Microsoft YaHei',nodes};
 }

@@ -9,6 +9,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@fontsource-variable/noto-serif-sc": "5.3.2",
     "@jvmr/pptx-to-html": "1.1.2",
     "@netlify/blobs": "11.1.7",
     "@supabase/supabase-js": "2.119.0",

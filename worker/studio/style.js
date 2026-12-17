@@ -1,5 +1,5 @@
 import {landingStyle} from './landing-style.js';
-export const visual=`<style>
+export const visual=`<link rel="stylesheet" href="/vendor/serif/index.css"><style>
 ${landingStyle}
 .credit-meter:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;padding:12px 16px;background:#eff4e9;color:#234939;border-radius:10px;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
 .credit-meter label{display:flex;align-items:center;gap:7px;cursor:pointer;margin:0}
@@ -64,6 +64,13 @@ body:not(.q-home) :is(.btn,.nav):not(:disabled):active{transform:scale(.98)}
 #cvShelf .cv-row strong{flex:1 1 180px;min-width:0}
 #cvShelf p,#cvStatus:not(:empty){font-size:14px;line-height:1.6;padding:8px 0}
 #cvStatus:not(:empty){font-weight:600;color:var(--accent)}
+#cvLayouts:not([hidden]){display:block;margin:12px 0;border:1px solid var(--line);border-radius:10px;padding:12px 15px}
+#cvLayouts summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600}
+#cvLayouts .btn{margin:12px 0}
+.cv-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(185px,100%),1fr));gap:10px;max-height:450px;overflow:auto;padding:2px}
+.cv-pages button{min-width:0;background:transparent;color:inherit;padding:5px;border:1px solid var(--line);border-radius:7px;font-size:13px;cursor:pointer}
+.cv-pages .q-mini{margin-bottom:6px;text-align:left;font-weight:400}
+.cv-pages button[aria-pressed=true],.cv-pages button:hover{outline:2px solid var(--accent)}
 #cvName{min-width:0;overflow-wrap:anywhere}
 .cv-library #cvStatus:empty{display:none}
 .q-resources h1{font:600 30px/36px var(--notebook-serif);margin:0}

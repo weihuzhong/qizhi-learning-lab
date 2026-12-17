@@ -12,7 +12,7 @@ export async function buildPortable(){
  }
  let html=(await file('index.html')).toString();
  // The portable copy has no backend. It must never fall through to the public service.
- html=html.replace('<meta charset="utf-8">',()=>`<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data:; base-uri 'none'"><script>
+ html=html.replace('<link rel="stylesheet" href="/vendor/serif/index.css">','').replace('<meta charset="utf-8">',()=>`<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data:; base-uri 'none'"><script>
  const offlineMedia=${JSON.stringify(data)};
  const nativeFetch=window.fetch.bind(window);
  window.fetch=async (path,options)=>{if(typeof path==='string'&&Object.hasOwn(offlineMedia,path))return nativeFetch(offlineMedia[path]);throw Error('离线版只提供本机备课和导出')};

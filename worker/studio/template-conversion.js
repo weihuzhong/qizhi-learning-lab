@@ -1,3 +1,4 @@
+import {templatePlan,templateRegions} from './template-layout.js';
 // Helpers run in the browser. Keep coordinates in page pixels until export.
 export function templateInput(files){
  const ext=files.map(f=>f.name.toLowerCase().split('.').pop());
@@ -11,7 +12,7 @@ export function templateInput(files){
  throw Error('请选择一份 PDF、PPTX 或一组 PNG、JPG、JPEG、WebP 图片。');
 }
 
-export function templateLines(items,viewport,transform){
+export function templateLines(items,viewport,transform,fonts={}){
  const lines=[];
  for(const item of items){
   if(!item.str?.trim())continue;
@@ -25,7 +26,9 @@ export function templateLines(items,viewport,transform){
    prev.text+=(gap>font*.2&&!/\s$/.test(prev.text)?' ':'')+text;
    prev.w=x+w-prev.x;
   }else{
-   lines.push({text,x,y:y-font*.86,baseline:y,font,w,h:font*1.2,angle});
+   const family=fonts[item.fontName]||'';
+   const face=/song|ming|simsun|宋|明|serif(?!.*sans)/i.test(family)&&!/sans/i.test(family)?'Noto Serif CJK SC':/kai|楷/i.test(family)?'KaiTi':'Microsoft YaHei';
+   lines.push({text,x,y:y-font*.86,baseline:y,font,w,h:font*1.2,angle,face,bold:/bold|black|heavy/i.test(family)});
   }
  }
  return lines;
@@ -130,7 +133,11 @@ export async function convertTemplate(files,kind,progress,forceScan=false){
     const page=await pdf.getPage(i+1),size=page.getViewport({scale:1});
     const viewport=page.getViewport({scale:resize(size.width,size.height)});
     const content=forceScan?null:await page.getTextContent().catch(()=>null);
-    const items=templateLines(content?.items||[],viewport,lib.Util.transform);
+    const fonts={};
+    for(const [key,style] of Object.entries(content?.styles||{})){
+     fonts[key]=page.commonObjs.has(key)?page.commonObjs.get(key).name:style.fontFamily;
+    }
+    const items=templateLines(content?.items||[],viewport,lib.Util.transform,fonts);
     const opts={viewport,annotationMode:lib.AnnotationMode.DISABLE};
     await page.render({...opts,canvas}).promise;
     if(items.length){
@@ -183,9 +190,9 @@ export async function convertedDeck(source,pages,slots){
  const first=source.slides[0],unit=13.333/Math.max(first.width,first.height);
  const width=first.width*unit,height=first.height*unit;
  ppt.defineLayout({name:'Template',width,height});ppt.layout='Template';ppt.author='启知未来';
+ const plan=pages?templatePlan(source,pages,slots):null;
  for(const [i,p] of (pages||source.slides).entries()){
-  const kind=i===0?'cover':p.layout==='提问'?'question':p.layout==='对照'?'compare':'body';
-  const src=pages?source.slides[slots[kind]]:p;
+  const src=pages?plan[i].src:p;
   const slide=ppt.addSlide(),s=Math.min(width/src.width,height/src.height);
   const x=(width-src.width*s)/2,y=(height-src.height*s)/2;
   slide.addImage({data:src.data,x,y,w:src.width*s,h:src.height*s,objectName:'页面背景'});
@@ -197,42 +204,25 @@ export async function convertedDeck(source,pages,slots){
     const baseline=l.baseline??l.y,offset=l.y+dy-baseline;
     const cx=l.x+dx*Math.cos(angle)-offset*Math.sin(angle);
     const cy=baseline+dx*Math.sin(angle)+offset*Math.cos(angle);
-    measure.font=l.font+'px "Microsoft YaHei", sans-serif';
+    const fontFace=source.serif?'Noto Serif CJK SC':l.face||'Microsoft YaHei';
+    measure.font=l.font+'px "'+fontFace+'", sans-serif';
     const natural=measure.measureText(l.text).width*1.055;
     const right=src.lines.reduce((r,a)=>a!==l&&a.x>l.x+l.w*.9&&a.y<l.y+l.h&&a.y+a.h>l.y?Math.min(r,a.x):r,src.width);
     const room=Math.max(l.w,right-l.x);
     const box=Math.min(room,Math.max(l.w,natural));
     const size=l.font*Math.min(1,box/Math.max(1,natural));
-    slide.addText(l.text,{...shared,x:x+(cx-dx)*s,y:y+(cy-dy)*s,w:box*s,h:l.h*s,
+    slide.addText(l.text,{...shared,fontFace,bold:!!l.bold,x:x+(cx-dx)*s,y:y+(cy-dy)*s,w:box*s,h:l.h*s,
      fontSize:Math.max(1,size*s*72),wrap:false,color:l.color||'243448',rotate:(l.angle+360)%360});
    }
    slide.addNotes(src.lines.length?'':'此页未识别到文字，已作为独立图片保留。');
   }else{
-   for(const box of templateRegions(src,p)){
-    slide.addText(box.value,{...shared,x:x+box.x*s,y:y+box.y*s,w:box.w*s,h:box.h*s,fontSize:box.size*s*72,bold:box.bold,valign:'top',
+   const regions=templateRegions(src,p,plan[i].layout,i,source.serif);
+   for(const box of regions){
+    slide.addText(box.value,{...shared,x:x+box.x*s,y:y+box.y*s,w:box.w*s,h:box.h*s,fontSize:box.size*s*72,bold:box.bold,valign:'middle',align:box.align,fontFace:box.face,charSpacing:box.tracking*s*72,
      color:box.c,...(!src.lines.length?{fill:{color:'FFFFFF',transparency:10},margin:5}:{})});
    }
-   slide.addNotes(p.notes||'');
+   slide.addNotes(regions.some(box=>box.value===p.body)?p.notes||'':[p.notes,p.body].filter(Boolean).join('\n'));
   }
  }
  return ppt.write({outputType:'blob',compression:true});
-}
-
-export function templateRegions(src,p){
-   const regions=[],s=13.333/Math.max(src.width,src.height);
-   // Grow short sample lines into two regions that can fit a full lesson.
-   const title=src.title,body=src.main;
-   const H=src.height,W=src.width;
-   const left=Math.min(title.x??.08*W,.23*W),top=Math.min(title.y??.11*H,.3*H);
-   const split=Math.max(top+.22*H,Math.min(body.y??.42*H,.5*H));
-   function place(value,start,end,style,heading){
-    const w=(W-left-.065*W)*s,h=(end-start)*s;
-    let size=Math.min((heading ? .077 : .05)*H*s*72,Math.max((heading ? .055 : .035)*H*s*72,(style.font||0)*s*72));
-    const rows=value.split('\n');
-    while(size>9&&rows.reduce((n,r)=>n+Math.max(1,Math.ceil(r.length*size/(w*72))),0)*size*1.35>h*72)size--;
-    regions.push({value,x:left,y:start,w:w/s,h:h/s,size:size/(s*72),bold:heading,c:style.color||title.color||'20354A'});
-   }
-   place(p.title,top,split-.025*H,title,true);
-   place(p.body,split,H*.94,body,false);
-   return regions;
 }

@@ -91,7 +91,7 @@ export function installDeck(){
  function compose(d,n){
   const page=d.pages[n],t=themes[d.theme]||themes[0];
   const photo=images[n];
-  return library.scene(page,n)||classroomScene(page,n,d.pages.length,t,photo);
+  return library.scene(page,n,d.pages)||classroomScene(page,n,d.pages.length,t,photo);
  }
  function issues(scene){
   const result=[];
@@ -114,7 +114,12 @@ export function installDeck(){
    const el=document.createElement(a.photo?'img':'div');
    Object.assign(el.style,{left:a.x/12.8+'%',top:a.y/7.2+'%',width:a.w/12.8+'%',height:a.h/7.2+'%'});
    if(a.photo){el.src=a.photo;el.alt='课件配图'}
-   else if(a.value!=null){el.textContent=a.value;Object.assign(el.style,{fontSize:a.size/12.8+'cqw',color:'#'+a.c,fontWeight:a.bold?'700':'400'})}
+   else if(a.value!=null){el.textContent=a.value;Object.assign(el.style,{fontSize:a.size/12.8+'cqw',color:'#'+a.c,fontWeight:a.bold?'700':'400'});
+    if(a.face){
+     const family=a.face==='Noto Serif CJK SC'?'"Noto Serif SC Variable","Noto Serif CJK SC","Songti SC",SimSun,serif':a.face==='Georgia'?'Georgia,"Times New Roman",serif':'"'+a.face+'",sans-serif';
+     Object.assign(el.style,{fontFamily:family,textAlign:a.align,display:'flex',flexDirection:'column',justifyContent:'center',lineHeight:'1.22',letterSpacing:a.tracking/12.8+'cqw'});
+    }
+   }
    else {
     el.style.background='#'+a.c;
     if(a.circle)el.style.borderRadius='50%';
@@ -125,7 +130,7 @@ export function installDeck(){
  }
  function preview(){
   const container=$('qCanvas');if(!container)return;
-  const d=deck();paint(container,compose(d,current));
+  const d=deck();paint(container,compose(d,current));library.picker(d.pages,current,paint,preview);
   const messages=d.pages.flatMap((p,i)=>{
    const list=issues(compose(d,i));if(p.shortened)list.push('长文已缩短，原文在备注中');
    const fault=projectionFault(p.title,p.body);if(fault)list.push(fault);
@@ -176,7 +181,7 @@ export function installDeck(){
   <details class="cv-open" id="cvPanel"><summary>导入 PDF、图片或 PPTX · 套用教案</summary>${library.markup()}</details>
   <div class="q-grid"><label>整份风格<select id="qTheme" class="input">${themes.map(([name],i)=>'<option value="'+i+'" '+(i===d.theme?'selected':'')+'>'+name+'</option>').join('')}</select></label>
   <label>本页版式<select id="qLayout" class="input">${['封面','要点','提问','步骤','对照','推理图','记录表'].map(name=>'<option '+(name===p.layout?'selected':'')+'>'+name+'</option>').join('')}</select></label></div>
-  <div class="q-mini" id="qCanvas"></div>
+  <details id="cvLayouts" hidden></details><div class="q-mini" id="qCanvas"></div>
   <div class="q-pages">${d.pages.map((_,i)=>'<button aria-current="'+(i===current)+'" data-pg="'+i+'">'+(i+1)+'</button>').join('')}</div>
   <div class="q-review" id="qProof"></div>
   <div class="q-actions">${button('qPpt','下载可编辑 PPTX',true)}${button('qPresent','从本页放映')}${button('qRestore','按教案重建本页')}${button('qRebuild','重建整份')}${button('qShorten','精简本页')}${button('qQuestion','增加追问')}</div>
