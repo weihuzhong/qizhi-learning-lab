@@ -1,3 +1,4 @@
+import {templateFont,pdfPictures,templateCssFont,pageWarnings} from './template-fidelity.js';
 import {templatePlan,templateRegions} from './template-layout.js';
 // Helpers run in the browser. Keep coordinates in page pixels until export.
 export function templateInput(files){
@@ -27,8 +28,7 @@ export function templateLines(items,viewport,transform,fonts={}){
    prev.w=x+w-prev.x;
   }else{
    const family=fonts[item.fontName]||'';
-   const face=/song|ming|simsun|宋|明|serif(?!.*sans)/i.test(family)&&!/sans/i.test(family)?'Noto Serif CJK SC':/kai|楷/i.test(family)?'KaiTi':'Microsoft YaHei';
-   lines.push({text,x,y:y-font*.86,baseline:y,font,w,h:font*1.2,angle,face,bold:/bold|black|heavy/i.test(family)});
+   lines.push({text,x,y:y-font*.86,baseline:y,font,w,h:font*1.2,angle,...templateFont(family)});
   }
  }
  return lines;
@@ -128,20 +128,21 @@ export async function convertTemplate(files,kind,progress,forceScan=false){
   for(let i=0;i<count;i++){
    const label='第 '+(i+1)+' / '+count+' 页';
    progress(label+' · 正在分离文字和背景…');
-   let lines=[],background=canvas;
+   let lines=[],background=canvas,pictures=[];
    if(pdf){
     const page=await pdf.getPage(i+1),size=page.getViewport({scale:1});
     const viewport=page.getViewport({scale:resize(size.width,size.height)});
     const content=forceScan?null:await page.getTextContent().catch(()=>null);
+    const opts={viewport,annotationMode:lib.AnnotationMode.DISABLE};
+    await page.render({...opts,canvas}).promise;
     const fonts={};
     for(const [key,style] of Object.entries(content?.styles||{})){
      fonts[key]=page.commonObjs.has(key)?page.commonObjs.get(key).name:style.fontFamily;
     }
     const items=templateLines(content?.items||[],viewport,lib.Util.transform,fonts);
-    const opts={viewport,annotationMode:lib.AnnotationMode.DISABLE};
-    await page.render({...opts,canvas}).promise;
     if(items.length){
-     const {fnArray}=await page.getOperatorList({annotationMode:opts.annotationMode});
+     const ops=await page.getOperatorList({annotationMode:opts.annotationMode});
+     const {fnArray}=ops;pictures=pdfPictures(ops,lib,viewport);
      const skip=new Set([lib.OPS.showText,lib.OPS.showSpacedText,lib.OPS.nextLineShowText,lib.OPS.nextLineSetSpacingShowText]);
      clean.width=canvas.width;clean.height=canvas.height;
      await page.render({...opts,canvas:clean,operationsFilter:n=>!skip.has(fnArray[n])}).promise;
@@ -156,6 +157,10 @@ export async function convertTemplate(files,kind,progress,forceScan=false){
      ctx.drawImage(img,0,0,canvas.width,canvas.height);
     }finally{img.close()}
    }
+   const thumb=document.createElement('canvas'),ratio=450/Math.max(canvas.width,canvas.height);
+   thumb.width=Math.round(canvas.width*ratio);thumb.height=Math.round(canvas.height*ratio);
+   thumb.getContext('2d').drawImage(canvas,0,0,thumb.width,thumb.height);
+   const reference=thumb.toDataURL('image/jpeg',.78),scanned=!lines.length;
    if(!lines.length){progress(label+' · 正在识别图片中的中英文…');lines=await scan()}
    let data=background.toDataURL('image/jpeg',.93);
    const budget=(40*1024*1024-bytes)/(count-i);
@@ -172,7 +177,7 @@ export async function convertTemplate(files,kind,progress,forceScan=false){
    if(bytes>40*1024*1024||lines.length>600)throw Error('页面内容过多，请减少页数或简化模板再试。');
    const ranked=[...lines].sort((a,b)=>b.font-a.font||a.y-b.y);
    const title=ranked[0]||{text:'图片背景'},main=ranked[1]||{area:0};
-   slides.push({i,lines,title,main:{...main,area:main.w*main.h||0},data,width:canvas.width,height:canvas.height});
+   slides.push({i,lines,title,pictures,scanned,reference,main:{...main,area:main.w*main.h||0},data,width:canvas.width,height:canvas.height});
   }
   return {converted:true,slides,scans};
  }catch(e){
@@ -204,21 +209,23 @@ export async function convertedDeck(source,pages,slots){
     const baseline=l.baseline??l.y,offset=l.y+dy-baseline;
     const cx=l.x+dx*Math.cos(angle)-offset*Math.sin(angle);
     const cy=baseline+dx*Math.sin(angle)+offset*Math.cos(angle);
-    const fontFace=source.serif?'Noto Serif CJK SC':l.face||'Microsoft YaHei';
-    measure.font=l.font+'px "'+fontFace+'", sans-serif';
+    const fontFace=l.face&&!l.substitute?l.face:source.serif?'Noto Serif CJK SC':l.face||'Microsoft YaHei';
+    measure.font=l.font+'px '+templateCssFont(fontFace);
     const natural=measure.measureText(l.text).width*1.055;
     const right=src.lines.reduce((r,a)=>a!==l&&a.x>l.x+l.w*.9&&a.y<l.y+l.h&&a.y+a.h>l.y?Math.min(r,a.x):r,src.width);
     const room=Math.max(l.w,right-l.x);
     const box=Math.min(room,Math.max(l.w,natural));
     const size=l.font*Math.min(1,box/Math.max(1,natural));
-    slide.addText(l.text,{...shared,fontFace,bold:!!l.bold,x:x+(cx-dx)*s,y:y+(cy-dy)*s,w:box*s,h:l.h*s,
+    slide.addText(l.text,{...shared,fontFace,bold:!!l.bold,italic:!!l.italic,x:x+(cx-dx)*s,y:y+(cy-dy)*s,w:box*s,h:l.h*s,
      fontSize:Math.max(1,size*s*72),wrap:false,color:l.color||'243448',rotate:(l.angle+360)%360});
    }
    slide.addNotes(src.lines.length?'':'此页未识别到文字，已作为独立图片保留。');
   }else{
    const regions=templateRegions(src,p,plan[i].layout,i,source.serif);
+   const warnings=pageWarnings(src,regions);
+   if(!regions.length||warnings.includes('文字超出页面')||warnings.includes('文字可能溢出'))throw Error('第 '+(i+1)+' 页文字超出可用空间，请精简或更换版式。');
    for(const box of regions){
-    slide.addText(box.value,{...shared,x:x+box.x*s,y:y+box.y*s,w:box.w*s,h:box.h*s,fontSize:box.size*s*72,bold:box.bold,valign:'middle',align:box.align,fontFace:box.face,charSpacing:box.tracking*s*72,
+    slide.addText(box.value,{...shared,x:x+box.x*s,y:y+box.y*s,w:box.w*s,h:box.h*s,fontSize:box.size*s*72,bold:box.bold,italic:box.italic,valign:'middle',align:box.align,fontFace:box.face,charSpacing:box.tracking*s*72,
      color:box.c,...(!src.lines.length?{fill:{color:'FFFFFF',transparency:10},margin:5}:{})});
    }
    slide.addNotes(regions.some(box=>box.value===p.body)?p.notes||'':[p.notes,p.body].filter(Boolean).join('\n'));

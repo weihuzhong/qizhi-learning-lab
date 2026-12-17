@@ -119,7 +119,18 @@ export function templateRegions(src,p,layout=analyseTemplate(src),n=0,serif=fals
   if(!value?.trim())return;
   x=Math.max(0,x);y=Math.max(0,y);w=Math.min(w,W-x);h=Math.min(h,H-y);
   if(w<=0||h<=0)return;
-  const face=latin?'Georgia':serif?'Noto Serif CJK SC':style?.face||'Microsoft YaHei';
+  const exact=style?.originalFont&&!style.substitute;
+  const face=exact?style.face:latin?'Georgia':serif?'Noto Serif CJK SC':style?.face||'Microsoft YaHei';
+  // A short original heading may sit next to a photograph. Stop any
+  // expansion at its edge, except where the source itself overlays the image.
+  for(const pic of src.pictures||[]){
+   if(y+h<=pic.y||y>=pic.y+pic.h)continue;
+   if(style&&style.x<pic.x+pic.w&&style.x+style.w>pic.x&&style.y<pic.y+pic.h&&style.y+style.h>pic.y)continue;
+   const edge=W*.008;
+   if(style?.x+style?.w<=pic.x)w=Math.min(w,pic.x-x-edge);
+   else if(style?.x>=pic.x+pic.w&&x<pic.x+pic.w){const shift=pic.x+pic.w+edge-x;x+=shift;w-=shift}
+  }
+  if(w<=0)return;
   const rows=value.split('\n');
   let font=Math.min(size,h/1.26);
   while(font>5&&rows.reduce((v,r)=>v+Math.max(1,Math.ceil((units(r)*font*1.055+tracking*Math.max(0,r.length-1))/w)),0)*font*1.29>h)font*=.968;
@@ -136,7 +147,7 @@ export function templateRegions(src,p,layout=analyseTemplate(src),n=0,serif=fals
    cuts.sort((a,b)=>a.score-b.score);
    if(cuts.length)value=cuts[0].text;
   }
-  regions.push({value,x,y,w,h,size:font,bold:bold||!!style?.bold,c:style?.color||ink,align,face,tracking});
+  regions.push({value,x,y,w,h,size:font,originalSize:size,italic:!!style?.italic,bold:exact?!!style.bold:bold||!!style?.bold,c:style?.color||ink,align,face,tracking});
  }
  const englishText=/目标|做到/.test(p.title)?'Learning objectives':/作业/.test(p.title)?'Homework':/小结|总结/.test(p.title)?'Lesson summary':/练习|试一试/.test(p.title)?'Practice':({提问:'Think and discuss',对照:'Compare and contrast',步骤:'Activity steps',记录表:'Observation record'})[p.layout]||'Classroom activity';
  const hero=layout.cover||layout.closing||(n===0&&center&&lines.length>=3&&title.cy>H*.25);
@@ -147,7 +158,7 @@ export function templateRegions(src,p,layout=analyseTemplate(src),n=0,serif=fals
   const short=badge&&meta.length>1&&meta.at(-1).length<=13?meta.pop():null;
   const top=english&&english.cy<title.cy?english:null;
   const anchor=(l,defaultY)=>l?l.cy:defaultY*H;
-  const titleY=anchor(title,.42),above=top?top.cy+top.h*.55:H*.08;
+  const titleY=anchor(title,.42),above=top?top.cy+top.h*.64:H*.08;
   const subY=anchor(sub,Math.min(.74,titleY/H+.145));
   const badgeY=anchor(badge,.73);
   const low=badge?badgeY-badge.h*.72:H*.91;
@@ -175,8 +186,10 @@ export function templateRegions(src,p,layout=analyseTemplate(src),n=0,serif=fals
  const headerEnd=Math.min(firstTop,english&&english.cy>headY?english.cy-english.h*.62:H*.98);
  const headH=Math.max(H*.048,Math.min((title?.h||H*.095)*1.32,headerEnd,2*(headerEnd-headY)));
  const headX=mid ? .055*W : Math.max(0,title.x);
+ const rightAligned=title&&!mid&&title.cx>W*.62&&title.x+title.w>W*.85;
+ const leftEdge=rightAligned?Math.max(W*.06,title.x-title.w*.1):headX;
  const top=Math.max(0,Math.min(headerEnd-headH,headY-headH/2));
- put(p.title,headX,top,mid?W*.89:W*.95-headX,headH,title?.font||H*.075,title,true,mid?'center':'left');
+ put(p.title,leftEdge,top,mid?W*.89:rightAligned?title.x+title.w-leftEdge:Math.min(W*.95-headX,Math.max(title.w*1.15,.39*W)),headH,title?.font||H*.075,title,true,mid?'center':rightAligned?'right':'left');
  if(english)put(englishText,mid ? .1*W : english.x,english.cy-english.h*.6,mid ? .8*W : W*.94-english.x,english.h*1.22,english.font,english,false,mid?'center':'left',true);
  if(!blocks.length){
   const y=Math.max(top+headH+.04*H,H*.38);

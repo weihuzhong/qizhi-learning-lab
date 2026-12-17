@@ -64,6 +64,12 @@ body:not(.q-home) :is(.btn,.nav):not(:disabled):active{transform:scale(.98)}
 #cvShelf .cv-row strong{flex:1 1 180px;min-width:0}
 #cvShelf p,#cvStatus:not(:empty){font-size:14px;line-height:1.6;padding:8px 0}
 #cvStatus:not(:empty){font-weight:600;color:var(--accent)}
+#cvFidelity p{font-size:14px;line-height:1.65;margin:8px 0}
+#cvFidelity summary{cursor:pointer;color:var(--accent);padding:5px 0;font-weight:600}
+.cv-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px;font-size:13px}
+.cv-pair>div{min-width:0}
+.cv-pair>div>img{display:block;max-width:100%;width:100%;aspect-ratio:16/9;object-fit:contain;background:white}
+#cvFixed[hidden]{display:none!important}
 #cvLayouts:not([hidden]){display:block;margin:12px 0;border:1px solid var(--line);border-radius:10px;padding:12px 15px}
 #cvLayouts summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600}
 #cvLayouts .btn{margin:12px 0}

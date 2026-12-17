@@ -1,4 +1,4 @@
-// Public Canva China detail pages only. Template files stay in the teacher's browser.
+import {nativeDesign,pageWarnings,nativeTemplatePlan} from './template-fidelity.js';
 export function canvaCatalog(){
  return [
   ['杂志排版',[
@@ -31,7 +31,7 @@ export function readCanvaFile(bytes,zip=window.fflate){
  let size=0,count=0;
  const files=zip.unzipSync(new Uint8Array(bytes),{filter:f=>{
   if(++count>2500||(size+=f.originalSize)>120*1024*1024||f.originalSize>30*1024*1024)throw Error('文件展开后过大，请减少页数或压缩图片。');
-  return /^ppt\/(?:presentation\.xml|_rels\/presentation\.xml\.rels|slides\/(?:_rels\/)?slide\d+\.xml(?:\.rels)?|media\/[\w.-]+\.(?:png|jpe?g))$/i.test(f.name);
+  return /^ppt\/(?:presentation\.xml|_rels\/presentation\.xml\.rels|slides\/(?:_rels\/)?slide\d+\.xml(?:\.rels)?|(?:slideLayouts|slideMasters|theme)\/(?:_rels\/)?[\w.-]+\.xml(?:\.rels)?|media\/[\w.-]+\.(?:png|jpe?g|gif))$/i.test(f.name);
  }});
  const all=(e,tag)=>Array.from(e?.getElementsByTagNameNS('*',tag)||[]);
  function xml(path){
@@ -44,7 +44,7 @@ export function readCanvaFile(bytes,zip=window.fflate){
  }
  const pres=xml('ppt/presentation.xml'),dims=all(pres,'sldSz')[0];
  const width=Number(dims?.getAttribute('cx')),height=Number(dims?.getAttribute('cy'));
- if(!width||!height||Math.abs(width/height-16/9)>.04)throw Error('请选择 16∶9 横版演示文稿。');
+ if(!(width>0&&height>0&&width/height>=.25&&width/height<=4))throw Error('页面尺寸异常，请检查原模板。');
  const relNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
  const links=all(xml('ppt/_rels/presentation.xml.rels'),'Relationship');
  const slides=all(pres,'sldId').map((el,i)=>{
@@ -55,16 +55,28 @@ export function readCanvaFile(bytes,zip=window.fflate){
    const text=all(sp,'t').map(t=>t.textContent).join('').trim();
    const ext=all(all(sp,'xfrm')[0],'ext')[0];
    const area=Number(ext?.getAttribute('cx'))*Number(ext?.getAttribute('cy'));
+   const pos=all(all(sp,'xfrm')[0],'off')[0];
+   const rect=pos&&ext?{x:Number(pos.getAttribute('x')),y:Number(pos.getAttribute('y')),w:Number(ext.getAttribute('cx')),h:Number(ext.getAttribute('cy'))}:null;
    const font=Number(all(sp,'rPr')[0]?.getAttribute('sz'))||1800;
-   return {sp,text,area:area||1,font};
+   return {sp,text,area:area||1,font,rect};
   }).filter(b=>b.text);
   const title=boxes.find(b=>b.text.includes('{{标题}}'))||boxes.filter(b=>!/{{(?:正文[12]?|页码)}}/.test(b.text)).sort((a,b)=>b.font-a.font||b.area-a.area)[0];
   const body=boxes.filter(b=>b!==title).sort((a,b)=>b.area-a.area);
   const main=body.find(b=>b.text.includes('{{正文}}'))||body.find(b=>b.text.includes('{{正文1}}'))||body.find(b=>!b.text.includes('{{页码}}'));
-  return {i,path,root,boxes,title,main};
+  const columns=body.filter(b=>b.rect&&main?.rect&&b.area>main.area*.52&&Math.abs(b.rect.y-main.rect.y)<height*.13&&!/{{/.test(b.text)).sort((a,b)=>a.rect.x-b.rect.x);
+  return {i,path,root,boxes,title,main,columns:columns.length>1&&columns.includes(main)&&columns.every((b,j)=>!j||columns[j-1].rect.x+columns[j-1].rect.w<=b.rect.x+width*.02)?columns:[]};
  });
  if(!slides.some(s=>s.main))throw Error('没有找到同时含标题和正文的页面。请在可画添加两个独立文本框后重新导出。');
- return {slides,width,height,files,xml,all,relNS};
+ const warnings=[];
+ for(const slide of slides){
+  const reasons=[];
+  if(!slide.main)reasons.push('缺少可替换的标题和正文');
+  if(slide.boxes.some(b=>!b.rect))reasons.push('文本框位置继承自母版，请预览核对');
+  if(slide.boxes.some(b=>b.rect&&(b.rect.x<0||b.rect.y<0||b.rect.x+b.rect.w>width+1||b.rect.y+b.rect.h>height+1)))reasons.push('文字可能超出页面');
+  if(['oleObj','videoFile','audioFile','timing','transition','chart','relIds'].some(tag=>all(slide.root,tag).length))reasons.push('动画、图表或媒体可能无法保留');
+  if(reasons.length)warnings.push('原第 '+(slide.i+1)+' 页 · '+reasons.join('，'));
+ }
+ return {slides,width,height,files,xml,all,relNS,warnings};
 }
 
 // Rebuild the package with fresh presentation relationships and speaker notes.
@@ -72,6 +84,7 @@ export function readCanvaFile(bytes,zip=window.fflate){
 export async function mergeCanva(source,pages,slots){
  const {slides,width,height,files,xml,all,relNS}=source;
  const ppt=new window.PptxGenJS(),zip=window.fflate;
+ const plan=nativeTemplatePlan(slides,pages,slots);
  ppt.defineLayout({name:'CLASS',width:width/914400,height:height/914400});ppt.layout='CLASS';
  ppt.title=pages[0].title;ppt.author='启知未来';
  for(const p of pages)ppt.addSlide().addNotes(p.notes||'');
@@ -80,7 +93,7 @@ export async function mergeCanva(source,pages,slots){
  const save=(key,doc)=>{out[key]=zip.strToU8(new XMLSerializer().serializeToString(doc))};
  const draw='http://schemas.openxmlformats.org/drawingml/2006/main';
  const types=parse('[Content_Types].xml');
- const embedded=new Map();
+ const embedded=new Map(),design=nativeDesign(source,out,parse,save,types);
  // Estimate line count from the source box in points. Preserve the original
  // weight, colour and typeface, and use PowerPoint autofit as a second guard.
  function fit(sp,value){
@@ -115,13 +128,15 @@ export async function mergeCanva(source,pages,slots){
   }
  }
  for(const [i,p] of pages.entries()){
-  const kind=i===0?'cover':p.layout==='提问'?'question':p.layout==='对照'?'compare':'body';
-  const src=slides[slots[kind]??slots.body];
+  const src=plan[i];
   if(!src?.main)throw Error('请选择包含标题和正文两个文本框的模板页。');
   const key='ppt/slides/slide'+(i+1)+'.xml',rk='ppt/slides/_rels/slide'+(i+1)+'.xml.rels';
   const doc=parse(key),rels=parse(rk);
+  const inherited=design.apply(src,rels);
   const content=doc.importNode(all(src.root,'cSld')[0],true);
   const shapes=all(content,'sp').filter(s=>all(s,'t').some(t=>t.textContent.trim()));
+  const parts=p.body.split(/\n+|(?<=[。！？；])/).filter(Boolean);
+  const columns=src.columns||[];
   for(const [j,sp] of shapes.entries()){
    const b=src.boxes[j];
    const numbered=src.boxes.find(x=>x.text.includes('{{正文2}}'))&&src.main.text.includes('{{正文1}}');
@@ -130,16 +145,24 @@ export async function mergeCanva(source,pages,slots){
    if(b===src.title)val=p.title;
    else if(b?.text.includes('{{页码}}'))val=String(i+1);
    else if(numbered&&b?.text.includes('{{正文2}}'))val=lines.slice(1).join('\n');
+   else if(columns.includes(b)&&parts.length>=columns.length){
+    const k=columns.indexOf(b);
+    val=k===columns.length-1?parts.slice(k).join(''):parts[k];
+   }
    else if(b===src.main)val=numbered?lines[0]:p.body;
+   else if(/^(?:PART\s*)?\d{1,2}$/i.test(b?.text))val=b.text;
+   else if(/^CLASSROOM PRESENTATION$/i.test(b?.text))val=b.text;
    fill(sp,val);
   }
-  for(const tag of ['graphicFrame','oleObj','contentPart','controls','extLst','hlinkClick','hlinkHover','audioFile','videoFile','custDataLst','ph','fld'])all(content,tag).forEach(x=>x.remove());
+  if(!inherited)all(content,'ph').forEach(x=>x.remove());
+  for(const frame of all(content,'graphicFrame'))if(!all(frame,'tbl').length)frame.remove();
+  for(const tag of ['oleObj','contentPart','controls','extLst','hlinkClick','hlinkHover','audioFile','videoFile','custDataLst','fld'])all(content,tag).forEach(x=>x.remove());
   const path='ppt/slides/_rels/'+src.path+'.rels';
   const refs=files[path]?all(xml(path),'Relationship'):[];
   for(const node of all(content,'*'))for(const attr of Array.from(node.attributes)){
    if(attr.namespaceURI!==relNS)continue;
    const ref=refs.find(r=>r.getAttribute('Id')===attr.value);
-   const filename=ref?.getAttribute('Target')?.match(/^(?:\.\.\/|\/ppt\/)media\/([\w.-]+\.(?:png|jpe?g))$/i)?.[1];
+   const filename=ref?.getAttribute('Target')?.match(/^(?:\.\.\/|\/ppt\/)media\/([\w.-]+\.(?:png|jpe?g|gif))$/i)?.[1];
    const data=files['ppt/media/'+filename];
    if(attr.localName!=='embed'||!data||ref.getAttribute('TargetMode')==='External')throw Error('此页包含不支持的媒体。请选择只含文字、形状、PNG 或 JPG 的模板页。');
    if(!embedded.has(filename)){
@@ -148,7 +171,7 @@ export async function mergeCanva(source,pages,slots){
     embedded.set(filename,name);out['ppt/media/'+name]=data;
     if(!all(types,'Default').some(el=>el.getAttribute('Extension')===ext)){
      const el=types.createElementNS(types.documentElement.namespaceURI,'Default');
-     el.setAttribute('Extension',ext);el.setAttribute('ContentType',ext==='png'?'image/png':'image/jpeg');types.documentElement.append(el);
+     el.setAttribute('Extension',ext);el.setAttribute('ContentType',ext==='png'?'image/png':ext==='gif'?'image/gif':'image/jpeg');types.documentElement.append(el);
     }
    }
    const link=rels.createElementNS(rels.documentElement.namespaceURI,'Relationship');
@@ -158,7 +181,7 @@ export async function mergeCanva(source,pages,slots){
   }
   all(doc,'cSld')[0].replaceWith(content);save(key,doc);save(rk,rels);
  }
- save('[Content_Types].xml',types);
+ design.finish();save('[Content_Types].xml',types);
  return new Blob([zip.zipSync(out,{level:3})],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
 }
 
@@ -181,15 +204,16 @@ export function createCanvaLibrary(changed){
  }
  function clear(){lastPages=lastPlan=null;source=null;slots=null;filename=originalName='';enabled=false;refreshControls?.()}
  function activate(data,name){
-  const valid=data.slides.filter(s=>s.main),body=valid.slice(1).sort((a,b)=>b.main.area-a.main.area)[0]||valid[0];
-  if(!body)throw Error('没有可用页面，请检查模板。');
+  const valid=data.slides.filter(s=>s.main);
+  if(!valid.length)throw Error('没有可用页面，请检查模板。');
   lastPages=lastPlan=null;source=data;originalName=name;enabled=true;
   filename=data.converted?safeName(name.replace(/\.[^.]+$/,''))+'_可编辑.pptx':name;
   if(data.converted){
-   data.serif=/莫兰迪|国风|宋体/.test(name)||/课堂展示通用课件/.test(data.slides[0].lines.map(l=>l.text).join('').replace(/\s/g,''));
+   data.serif=data.slides.some(s=>s.lines.some(l=>l.face==='Noto Serif CJK SC'&&!l.substitute))||
+    (!data.slides.some(s=>s.lines.some(l=>/[\u3400-\u9fff]/.test(l.text)&&l.originalFont&&!l.substitute))&&analyseTemplate(data.slides[0]).center&&analyseTemplate(data.slides[0]).cover);
    slots={cover:-1,body:-1,question:-1,compare:-1};
    Object.defineProperty(slots,'picks',{value:new WeakMap()});
-  }else slots={cover:valid[0].i,body:body.i,question:body.i,compare:body.i};
+  }else slots={cover:valid[0].i,body:-1,question:-1,compare:-1};
   for(const k of Object.keys(slots))if(Number.isInteger(data.slots?.[k])&&data.slides[data.slots[k]]?.main)slots[k]=data.slots[k];
   refreshControls?.();changed();
  }
@@ -204,7 +228,7 @@ export function createCanvaLibrary(changed){
    <label class="cv-scan"><input id="cvScan" type="checkbox"> PDF 有文字漏识别时，勾选后重新导入，按图片识别整页</label>
    <div class="cv-file"><label class="btn" for="cvFile">导入模板<input type="file" id="cvFile" multiple accept=".pptx,.pdf,.png,.jpg,.jpeg,.webp"></label>
    <span id="cvName"></span><button type="button" class="btn small" id="cvClear">取消选用</button></div>
-   <p id="cvStatus" role="status"></p><small>PDF 最大 256 MB、100 页。16∶9 PPTX 或最多 30 张图片（PNG、JPG、JPEG、WebP）总计 30 MB。</small><div id="cvOptions"></div>
+   <p id="cvStatus" role="status"></p><small>PDF 最大 256 MB、100 页。PPTX 或最多 30 张图片（PNG、JPG、JPEG、WebP）总计 30 MB。</small><div id="cvOptions"></div>
   </section>`;
  }
  function bind(getPages){
@@ -251,11 +275,21 @@ export function createCanvaLibrary(changed){
     };
     select.onchange=show;show();edit.append(summary,select,fields,add);options.append(edit);
    }
+   const issues=source.converted?source.slides.flatMap(s=>{
+    const warnings=pageWarnings(s);
+    return warnings.length?['原第 '+(s.i+1)+' 页 · '+warnings.join('，')]:[];
+   }):source.warnings;
+   if(issues.length){
+    const notice=document.createElement('details'),heading=document.createElement('summary');
+    heading.textContent='导入检查 · '+issues.length+' 页需核对';notice.append(heading);
+    for(const text of issues){const row=document.createElement('p');row.textContent=text;notice.append(row)}
+    options.append(notice);
+   }
    const grid=document.createElement('div');grid.className='q-grid';options.append(grid);
    for(const [k,name] of Object.entries(fields)){
     const label=document.createElement('label');label.textContent=name+'取自';
     const select=document.createElement('select');select.className='input';select.id='cv-'+k;
-    if(source.converted)select.add(new Option('自动匹配整套版式','-1'));
+    select.add(new Option('自动匹配整套版式','-1'));
     for(const slide of source.slides){
      const option=new Option('第 '+(slide.i+1)+' 页 · '+(slide.main?slide.title.text.slice(0,18):'缺少独立文本框'),slide.i);
      option.disabled=!slide.main;select.add(option);
@@ -264,7 +298,7 @@ export function createCanvaLibrary(changed){
     label.append(select);grid.append(label);
    }
    const hint=document.createElement('small');
-   hint.textContent='默认识别标题和一个正文框，其余示例文字会清空。可用 {{标题}}、{{正文}}、{{页码}} 指定位置。双栏页可写 {{正文1}} 和 {{正文2}}，分别放首行和其余内容。仅保留所选页的普通图形及 PNG、JPG 图片，不含母版背景、图表、动画和视频。';
+   hint.textContent='默认识别标题和一个正文框，其余示例文字会清空。可用 {{标题}}、{{正文}}、{{页码}} 指定位置。双栏页可写 {{正文1}} 和 {{正文2}}，分别放首行和其余内容。保留母版、版式、主题及常规图片。动画、图表、视频需另行核对。';
    if(source.converted)hint.textContent='默认从整套模板匹配每一页。可在课件预览上方单独更换当前页版式。';
    options.append(hint);
    const actions=document.createElement('div');actions.className='q-actions';options.append(actions);
@@ -338,6 +372,48 @@ export function createCanvaLibrary(changed){
   disable(){enabled=false;shelf.reset();refreshControls?.()},
   name:()=>enabled?originalName:'',
   export:pages=>source.converted?convertedDeck(source,pages,slots):mergeCanva(source,pages,slots),
+  check(pages,n,paint,scene){
+   const panel=$('cvFidelity');if(!panel)return;
+   panel.hidden=!source||!enabled;
+   $('cvFixed').hidden=panel.hidden||!source?.converted;
+   panel.replaceChildren();
+   if(panel.hidden)return;
+   const note=document.createElement('p');panel.append(note);
+   if(!source.converted){
+    const choice=nativeTemplatePlan(source.slides,pages,slots)[n];
+    note.textContent='当前使用原 PPTX 第 '+(choice.i+1)+' 页。下方为内容草稿，请用「预览套版效果」查看实际版式。';
+    const select=document.createElement('select');select.className='input';select.setAttribute('aria-label','选择本页 PPTX 版式');
+    select.add(new Option('本页自动匹配','-1'));
+    for(const slide of source.slides)if(slide.main)select.add(new Option('原第 '+(slide.i+1)+' 页 · '+slide.title.text.slice(0,22),slide.i));
+    slots.picks??=new WeakMap();
+    select.value=String(slots.picks.get(pages[n])??-1);
+    select.onchange=()=>{if(select.value==='-1')slots.picks.delete(pages[n]);else slots.picks.set(pages[n],Number(select.value));changed()};
+    panel.append(select);
+    const preview=document.createElement('button');preview.className='btn small';preview.textContent='预览套版效果';
+    preview.onclick=()=>$('cvPreview')?.click();panel.append(preview);
+    return;
+   }
+   const plan=planFor(pages),current=plan[n];
+   const findings=plan.flatMap(({src,layout,index},i)=>{
+    const boxes=templateRegions(src,pages[i],layout,i,source.serif);
+    const warnings=pageWarnings(src,boxes);
+    if(!boxes.some(b=>b.value.replace(/\s/g,'')===pages[i].title.replace(/\s/g,'')))warnings.push('未定位标题');
+    return warnings.length?['课件第 '+(i+1)+' 页（模板 '+(index+1)+'） · '+warnings.join('，')]:[];
+   });
+   note.textContent='可编辑版依赖电脑字体。固定放映版将每页保存成整页图片，保留讲课备注。';
+   if(current.src.reference?.startsWith('data:image/jpeg;base64,')){
+    const pair=document.createElement('details');
+    pair.innerHTML='<summary>原稿与套版对照</summary><div class="cv-pair"><div>原模板<img alt="原模板页面"></div><div>当前课件<div class="q-mini"></div></div></div>';
+    pair.querySelector('img').src=current.src.reference;
+    paint(pair.querySelector('.q-mini'),scene);panel.append(pair);
+   }
+   if(findings.length){
+    const details=document.createElement('details'),summary=document.createElement('summary');
+    summary.textContent='版式检查 · '+findings.length+' 页需核对';details.append(summary);
+    for(const finding of findings){const row=document.createElement('p');row.textContent=finding;details.append(row)}
+    panel.append(details);
+   }
+  },
   picker(pages,n,paint,update){
    const box=$('cvLayouts');if(!box)return;
    box.hidden=!(enabled&&source?.converted);

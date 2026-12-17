@@ -116,8 +116,8 @@ export function installDeck(){
    if(a.photo){el.src=a.photo;el.alt='课件配图'}
    else if(a.value!=null){el.textContent=a.value;Object.assign(el.style,{fontSize:a.size/12.8+'cqw',color:'#'+a.c,fontWeight:a.bold?'700':'400'});
     if(a.face){
-     const family=a.face==='Noto Serif CJK SC'?'"Noto Serif SC Variable","Noto Serif CJK SC","Songti SC",SimSun,serif':a.face==='Georgia'?'Georgia,"Times New Roman",serif':'"'+a.face+'",sans-serif';
-     Object.assign(el.style,{fontFamily:family,textAlign:a.align,display:'flex',flexDirection:'column',justifyContent:'center',lineHeight:'1.22',letterSpacing:a.tracking/12.8+'cqw'});
+     const family=templateCssFont(a.face);
+     Object.assign(el.style,{fontFamily:family,fontStyle:a.italic?'italic':'normal',textAlign:a.align,display:'flex',flexDirection:'column',justifyContent:'center',lineHeight:'1.22',letterSpacing:a.tracking/12.8+'cqw'});
     }
    }
    else {
@@ -131,6 +131,7 @@ export function installDeck(){
  function preview(){
   const container=$('qCanvas');if(!container)return;
   const d=deck();paint(container,compose(d,current));library.picker(d.pages,current,paint,preview);
+  library.check(d.pages,current,paint,compose(d,current));
   const messages=d.pages.flatMap((p,i)=>{
    const list=issues(compose(d,i));if(p.shortened)list.push('长文已缩短，原文在备注中');
    const fault=projectionFault(p.title,p.body);if(fault)list.push(fault);
@@ -181,10 +182,10 @@ export function installDeck(){
   <details class="cv-open" id="cvPanel"><summary>导入 PDF、图片或 PPTX · 套用教案</summary>${library.markup()}</details>
   <div class="q-grid"><label>整份风格<select id="qTheme" class="input">${themes.map(([name],i)=>'<option value="'+i+'" '+(i===d.theme?'selected':'')+'>'+name+'</option>').join('')}</select></label>
   <label>本页版式<select id="qLayout" class="input">${['封面','要点','提问','步骤','对照','推理图','记录表'].map(name=>'<option '+(name===p.layout?'selected':'')+'>'+name+'</option>').join('')}</select></label></div>
-  <details id="cvLayouts" hidden></details><div class="q-mini" id="qCanvas"></div>
+  <section id="cvFidelity" hidden></section><details id="cvLayouts" hidden></details><div class="q-mini" id="qCanvas"></div>
   <div class="q-pages">${d.pages.map((_,i)=>'<button aria-current="'+(i===current)+'" data-pg="'+i+'">'+(i+1)+'</button>').join('')}</div>
   <div class="q-review" id="qProof"></div>
-  <div class="q-actions">${button('qPpt','下载可编辑 PPTX',true)}${button('qPresent','从本页放映')}${button('qRestore','按教案重建本页')}${button('qRebuild','重建整份')}${button('qShorten','精简本页')}${button('qQuestion','增加追问')}</div>
+  <div class="q-actions">${button('qPpt','下载可编辑 PPTX',true)}<button type="button" id="cvFixed" class="btn" hidden>下载固定放映版 PPTX</button>${button('qPresent','从本页放映')}${button('qRestore','按教案重建本页')}${button('qRebuild','重建整份')}${button('qShorten','精简本页')}${button('qQuestion','增加追问')}</div>
   <label>标题<input class="input" id="qTitle" maxlength="24" value="${esc(p.title)}"></label>
   <label>学生看到的内容<textarea rows="3" id="qBody" maxlength="95">${esc(p.body)}</textarea></label>
   <label>教师备注<textarea rows="3" id="qNotes" maxlength="3000">${esc(p.notes)}</textarea></label>
@@ -258,6 +259,16 @@ export function installDeck(){
    };
    dialog.onclose=()=>{dialog.remove();if($('qCanvas')&&deck()===d){current=position;render()}};
    show(position);dialog.showModal();
+  });
+  bindId('cvFixed',async()=>{
+   const btn=$('cvFixed');btn.disabled=true;
+   const pages=clone(d.pages),scenes=d.pages.map((_,i)=>library.scene(d.pages[i],i,d.pages));
+   const name=safeName(T().lesson.title);
+   try{
+    const blob=await fixedTemplateDeck(pages,scenes,paint,(i,n)=>{btn.textContent='固定版式 '+i+' / '+n});
+    exportBlob(blob,name+'_固定放映版.pptx');
+   }catch(e){toast(e.message||'放映版生成失败，请检查模板。')}
+   finally{btn.disabled=false;btn.textContent='下载固定放映版 PPTX'}
   });
   bindId('qPpt',async()=>{try{exportBlob(await pptBlob(),safeName(T().lesson.title)+'.pptx')}catch(e){toast(e.message)}});
   bindId('qRestore',()=>{if(!confirm('用教案内容替换本页修改？'))return;delete images[current];d.pages[current]=lessonPages(T().lesson,T().lessonBrief||T().brief)[current];saveTeaching();render()});
