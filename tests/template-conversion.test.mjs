@@ -5,9 +5,10 @@ import {templateInput,templateLines,separateInk,convertedDeck} from '../worker/s
 test('template selection permits one PDF or PPTX or a batch of images within limits',()=>{
  const files=(...names)=>names.map(name=>({name,size:1024}));
  assert.equal(templateInput(files('课件.PDF')),'pdf');
+ assert.equal(templateInput([{name:'大课件.pdf',size:85*1024*1024}]),'pdf');
  assert.equal(templateInput(files('课件.Pptx')),'pptx');
  assert.equal(templateInput(files('1.PNG','2.jpg','3.JPEG','4.webp')),'images');
- for(const list of [files('a.exe'),files('a.pdf','b.jpg'),files('a.pdf','b.pdf'),Array(31).fill({name:'a.png',size:1}),[{name:'a.pdf',size:31*1024*1024}]]){
+ for(const list of [files('a.exe'),files('a.pdf','b.jpg'),files('a.pdf','b.pdf'),Array(31).fill({name:'a.png',size:1}),[{name:'a.pdf',size:257*1024*1024}]]){
   assert.throws(()=>templateInput(list),/请/);
  }
 });

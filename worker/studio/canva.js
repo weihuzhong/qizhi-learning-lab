@@ -162,25 +162,45 @@ export async function mergeCanva(source,pages,slots){
  return new Blob([zip.zipSync(out,{level:3})],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
 }
 
-export function createCanvaLibrary(){
+export function createCanvaLibrary(changed){
  const groups=canvaCatalog(),fields={cover:'封面',body:'正文',question:'提问',compare:'对照'};
  let group=0,source,slots,filename='',busy=false;
+ let enabled=false,originalName='',refreshControls,progress='';
+ function report(text){
+  progress=text;
+  const out=$('cvStatus');
+  if(out)out.textContent=text;
+ }
+ function clear(){source=null;slots=null;filename=originalName='';enabled=false;refreshControls?.()}
+ function activate(data,name){
+  const valid=data.slides.filter(s=>s.main),body=valid.slice(1).sort((a,b)=>b.main.area-a.main.area)[0]||valid[0];
+  if(!body)throw Error('没有可用页面，请检查模板。');
+  source=data;originalName=name;enabled=true;
+  filename=data.converted?safeName(name.replace(/\.[^.]+$/,''))+'_可编辑.pptx':name;
+  slots={cover:valid[0].i,body:body.i,question:body.i,compare:body.i};
+  for(const k of Object.keys(slots))if(Number.isInteger(data.slots?.[k])&&data.slides[data.slots[k]]?.main)slots[k]=data.slots[k];
+  refreshControls?.();changed();
+ }
+ const shelf=createTemplateShelf({use:activate,clear,changed});
  function markup(){
   return `<section class="q-box cv-library" aria-label="可画 PPT 模板库">
    <h3>可画 PPT 模板库</h3>
-   <p>从可画下载 PDF 或 PPTX，也可直接导入图片。文件在本机处理，不消耗 AI 额度。</p>
+   <p>从可画下载 PDF 或 PPTX，也可直接导入图片。本机转换，不消耗 AI 额度。登录后自动保存到个人资源库。</p>
    <div class="cv-tabs">${groups.map(([name],i)=>'<button type="button" data-cvgroup="'+i+'" aria-pressed="'+(group===i)+'">'+name+'</button>').join('')}</div>
    <div class="cv-list"></div>
    <small>模板在可画官网打开，登录、费用和使用范围以<a href="https://www.canva.cn/policies/content-license-agreement/" target="_blank" rel="noopener noreferrer">可画授权</a>为准。</small>
    <label class="cv-scan"><input id="cvScan" type="checkbox"> PDF 有文字漏识别时，勾选后重新导入，按图片识别整页</label>
    <div class="cv-file"><label class="btn" for="cvFile">导入模板<input type="file" id="cvFile" multiple accept=".pptx,.pdf,.png,.jpg,.jpeg,.webp"></label>
-   <span id="cvName"></span><button type="button" class="btn small" id="cvClear">移除</button></div>
-   <small>PDF、16∶9 PPTX 或多张 PNG / JPG / JPEG / WebP。PDF 和图片最多 30 页，总计 30 MB。扫描件会自动识别中英文，请核对文字。纸张比例以首页为准。</small><div id="cvOptions"></div><p id="cvStatus" role="status"></p>
+   <span id="cvName"></span><button type="button" class="btn small" id="cvClear">取消选用</button></div>
+   <p id="cvStatus" role="status"></p><small>PDF 最大 256 MB、100 页。16∶9 PPTX 或最多 30 张图片（PNG、JPG、JPEG、WebP）总计 30 MB。</small><div id="cvOptions"></div>
   </section>`;
  }
  function bind(getPages){
   const root=document.querySelector('.cv-library');
   if(!root)return;
+  const shelfBox=document.createElement('section');shelfBox.id='cvShelf';shelfBox.className='q-box';
+  const applied=document.createElement('div');applied.id='cvApplied';applied.hidden=true;
+  root.closest('details').before(shelfBox,applied);shelf.sync();
   const status=$('cvStatus'),options=$('cvOptions'),input=$('cvFile');
   function list(){
    root.querySelectorAll('[data-cvgroup]').forEach((btn,i)=>{
@@ -192,7 +212,7 @@ export function createCanvaLibrary(){
   list();
   function controls(){
    options.replaceChildren();$('cvClear').hidden=!source;
-   $('cvName').textContent=source?filename+' · '+source.slides.length+' 页':'模板仅保留到本次刷新。';
+   $('cvName').textContent=source?filename+' · '+source.slides.length+' 页':cloud.user?'登录后自动保存':'未登录，仅本次有效';
    status.textContent='';
    if(!source)return;
    if(source.converted){
@@ -227,7 +247,7 @@ export function createCanvaLibrary(){
      const option=new Option('第 '+(slide.i+1)+' 页 · '+(slide.main?slide.title.text.slice(0,18):'缺少独立文本框'),slide.i);
      option.disabled=!slide.main;select.add(option);
     }
-    select.value=String(slots[k]);select.onchange=()=>{slots[k]=Number(select.value);status.textContent=''};
+    select.value=String(slots[k]);select.onchange=()=>{slots[k]=Number(select.value);if(source.converted)source.slots={...slots};enabled=true;changed();status.textContent='已更新套版页面'};
     label.append(select);grid.append(label);
    }
    const hint=document.createElement('small');
@@ -247,9 +267,10 @@ export function createCanvaLibrary(){
    }
    if(source.converted)action('下载可编辑 PPTX','cvDownload',async()=>exportBlob(await convertedDeck(source),filename));
    if(location.protocol!=='file:')action(source.converted?'预览转换结果':'预览模板原件','cvOriginal',()=>previewOffice(filename,async()=>source.converted?(await convertedDeck(source)).arrayBuffer():source.buffer.slice(0)));
+   if(cloud.user)action('保存到我的资源库','cvStore',()=>shelf.save(source,originalName));
    if(!getPages){
     action(lessonForBrief()?'用当前教案制作 PPT':'前往备课','cvGo',()=>{prepTab=lessonForBrief()?'slides':'preview';go('prep')});
-    status.textContent='导入成功。确认教案后进入“制作 PPT”，即可预览并下载套版课件。';return;
+    status.textContent='已选用模板。'+(lessonForBrief()?'可直接用当前教案制作 PPT。':'完成教案后自动套用。')+(cloud.user?'':'未登录，刷新后不会保留。');return;
    }
    async function merged(){
     const result=source.converted?await convertedDeck(source,getPages(),slots):await mergeCanva(source,getPages(),slots);
@@ -260,34 +281,156 @@ export function createCanvaLibrary(){
     const blob=await merged();previewOffice('课堂课件.pptx',()=>blob.arrayBuffer());
    });
    action('套用教案并下载 PPTX','cvSave',async()=>exportBlob(await merged(),safeName(T().lesson.title)+'_套版.pptx'));
-   status.textContent='使用下方课件的最新标题、正文与教师备注。请核对图片与文字位置，常规下载仍使用本机版式。';
+   status.textContent=(enabled?'已套用模板，可直接下载课件。':'当前使用内置风格。')+(cloud.user?'':'未登录，刷新后不会保留。');
   }
   input.onchange=async()=>{
    const files=Array.from(input.files);if(!files.length||busy)return;
-   const file=files[0];busy=true;input.disabled=true;$('cvClear').disabled=true;
+   const account=cloud.user?.id;const file=files[0];busy=true;input.disabled=true;$('cvClear').disabled=true;
    try{
     const kind=templateInput(files);
-    status.textContent='正在识别可编辑文本框…';
+    report('正在识别可编辑文本框…');
     let data;
     if(kind==='pptx'){
      const buffer=await file.arrayBuffer();
      data={...readCanvaFile(buffer),buffer};
     }else{
      data=await convertTemplate(files,kind,message=>{
-      if(!root.isConnected)throw Error('页面已切换，请重新导入。');
-      status.textContent=message;
+      if(account&&account!==cloud.user?.id)throw Error('账号已更换，请重新导入。');
+      report(message);
      },$('cvScan').checked);
     }
-    if(!root.isConnected)return;
-    const valid=data.slides.filter(s=>s.main),body=valid.slice(1).sort((a,b)=>b.main.area-a.main.area)[0]||valid[0];
-    source=data;filename=data.converted?safeName(file.name.replace(/\.[^.]+$/,''))+'_可编辑.pptx':file.name;
-    slots={cover:valid[0].i,body:body.i,question:body.i,compare:body.i};
-    controls();
-   }catch(e){status.textContent=(e.message?.includes('请')?e.message:'无法识别文件，请检查格式和文件内容。')+(source?' 已保留上一份模板。':'')}
-   finally{busy=false;input.value='';input.disabled=false;if(root.isConnected)$('cvClear').disabled=false}
+    if(account&&account!==cloud.user?.id)throw Error('账号已更换，请重新导入。');
+    progress='';
+    activate(data,file.name);
+    if(cloud.user){
+     report('已选用 · 正在保存到当前账号，请勿刷新。');
+     const saved=await shelf.save(data,file.name);
+     if(source===data)report(saved?'已选用并存入我的课件模板。':'云端保存未完成，请在我的课件模板中重试。');
+    }
+   }catch(e){report((e.message?.includes('请')?e.message:'无法识别文件，请检查格式和文件内容。')+(source?' 已保留上一份模板。':''));toast(progress)}
+   finally{
+    busy=false;progress='';input.value='';
+    if($('cvFile'))$('cvFile').disabled=false;
+    if($('cvClear'))$('cvClear').disabled=false;
+   }
   };
-  $('cvClear').onclick=()=>{source=null;slots=null;filename='';controls()};
+  refreshControls=()=>{if(root.isConnected)controls()};
+  $('cvClear').onclick=()=>{clear();shelf.reset();changed()};
   controls();
+  if(progress){status.textContent=progress;input.disabled=true;$('cvClear').disabled=true}
  }
- return {markup,bind};
+ window.addEventListener('qz-account',()=>{if(!busy)refreshControls?.()});
+ return {markup,bind,
+  active:()=>!!(enabled&&source),
+  disable(){enabled=false;shelf.reset();refreshControls?.()},
+  name:()=>enabled?originalName:'',
+  export:pages=>source.converted?convertedDeck(source,pages,slots):mergeCanva(source,pages,slots),
+  scene(page,n){
+   if(!enabled||!source?.converted)return;
+   const kind=n===0?'cover':page.layout==='提问'?'question':page.layout==='对照'?'compare':'body';
+   const src=source.slides[slots[kind]],scale=Math.min(1280/src.width,720/src.height);
+   const w=src.width*scale,h=src.height*scale,x=(1280-w)/2,y=(720-h)/2;
+   const nodes=[{x,y,w,h,photo:src.data}];
+   for(const box of templateRegions(src,page)){
+    const pos={x:x+box.x*scale,y:y+box.y*scale,w:box.w*scale,h:box.h*scale};
+    if(!src.lines.length)nodes.push({...pos,c:'FFFFFF'});
+    nodes.push({...box,...pos,size:box.size*scale});
+   }
+   return {bg:'FFFFFF',font:'Microsoft YaHei',nodes};
+  }
+ };
+}
+
+export function createTemplateShelf({use,clear,changed}){
+ let owner='',items=[],message='',saving=false,loading=false,token=0,savedId='',retry=null;
+ const id=()=>cloud.user?.id||'';
+ function endpoint(path,params={}){
+  return '/api/cloud/templates'+path+'?'+new URLSearchParams({owner,...params});
+ }
+ async function request(url,init={}){
+  const r=await fetch(url,{...init,cache:'no-store',signal:AbortSignal.timeout(120000)});
+  if(!r.ok)throw Error((await r.json().catch(()=>null))?.error||'模板服务暂时不可用');
+  return r;
+ }
+ function draw(){
+  const box=$('cvShelf');if(!box)return;
+  box.replaceChildren();
+  const header=document.createElement('h3');header.textContent='我的课件模板';box.append(header);
+  const line=document.createElement('p');line.setAttribute('role','status');
+  line.textContent=message||(owner?(items.length?'仅当前账号可见，选择模板即可套用。':'导入后将自动存入当前账号。'):'登录后可保存并在其他设备使用。');
+  box.append(line);
+  function buttonAt(parent,text,action){
+   const b=document.createElement('button');b.className='btn small';b.type='button';b.textContent=text;b.disabled=loading||saving;b.onclick=action;parent.append(b);
+  }
+  buttonAt(box,'导入新模板',()=>{
+   const file=$('cvFile');file.closest('details').open=true;
+   file.scrollIntoView({block:'center'});file.click();
+  });
+  if(!owner){buttonAt(box,'登录账号',()=>go('account'));return}
+  if(retry&&!saving)buttonAt(box,'重试保存',retry);
+  if(!loading&&!saving)buttonAt(box,'刷新列表',()=>sync(true));
+  for(const item of items){
+   const row=document.createElement('div');row.className='cv-row';
+   const title=document.createElement('strong');title.textContent=item.name+' · '+item.pages+' 页';row.append(title);
+   buttonAt(row,item.id===savedId?'已选用':'使用模板',async()=>{
+    const start=++token;
+    if(loading)return;
+    loading=true;message='正在读取模板…';draw();
+    try{
+     const res=await request(endpoint('/file',{id:item.id}));
+     let data;
+     if(item.kind==='converted')data=await res.json();
+     else{const buffer=await res.arrayBuffer();data={...readCanvaFile(buffer),buffer}}
+     if(start!==token||owner!==id())return;
+     savedId=item.id;message='已选用 '+item.name;retry=null;
+     use(data,item.name);
+    }catch(e){if(start===token)message='读取失败。'+e.message}
+    finally{if(start===token){loading=false;draw()}}
+   });
+   buttonAt(row,'删除',async()=>{
+    if(!confirm('从个人教学资源库中删除「'+item.name+'」？'))return;
+    const start=token;
+    try{
+     const res=await (await request(endpoint('/delete',{id:item.id}),{method:'POST'})).json();
+     if(start!==token)return;
+     items=res.items;message='已从当前账号移除。';
+     if(savedId===item.id){savedId='';clear();changed()}
+    }catch(e){if(start===token)message=e.message}
+    draw();
+   });
+   box.append(row);
+  }
+ }
+ async function sync(force=false){
+  if(!force&&owner===id()){draw();return}
+  if(owner!==id()){
+   if(owner){clear();changed()}
+   token++;owner=id();items=[];message='';saving=loading=false;retry=null;savedId='';
+  }
+  if(!owner){draw();return}
+  const start=token;message='正在读取个人资源库…';draw();
+  try{
+   const data=await (await request(endpoint(''))).json();
+   if(start!==token||owner!==id()||saving)return;
+   items=data.items;message='';
+  }catch(e){if(start===token&&!saving)message='列表读取失败，请刷新列表。'}
+  draw();
+ }
+ async function save(data,name){
+  if(!owner||owner!==id()||saving)return;
+  const start=++token;
+  retry=null;savedId='';saving=true;loading=false;message='正在保存到个人教学资源库…';draw();
+  try{
+   const body=data.converted?new Blob([JSON.stringify(data)]):data.buffer;
+   const res=await request(endpoint('/file',{kind:data.converted?'converted':'pptx',pages:data.slides.length,name}),{method:'POST',body});
+   const result=await res.json();
+   if(start!==token||owner!==id())return;
+   savedId=result.id;items=result.items;message='已存入当前账号的教学资源库。';toast(message);return true;
+  }catch(e){
+   if(start!==token)return;
+   retry=()=>save(data,name);message='保存失败，当前页面仍可使用。'+e.message;toast(message);
+  }finally{if(start===token){saving=false;draw()}}
+ }
+ window.addEventListener('qz-account',()=>sync());
+ return {sync,save,reset(){savedId='';retry=null;draw()}};
 }

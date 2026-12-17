@@ -1,3 +1,4 @@
+import {personalTemplates} from './personal-templates.js';
 import {validateDeckPlan,validateScene} from '../worker/ai-deck.js';
 import {validateDocumentReview} from '../worker/document-review.js';
 import {randomBytes,scrypt as rawScrypt,timingSafeEqual,createHash} from 'node:crypto';
@@ -36,6 +37,11 @@ export function createCloudApi(store){
  try{
  const url=new URL(req.url),path=url.pathname,ip=req.headers.get('x-nf-client-connection-ip')||'unknown';
  if(req.method==='POST'&&req.headers.get('origin')!==new URL(req.url).origin)fail('来源不匹配',403);
+ if(path==='/api/cloud/templates'||path.startsWith('/api/cloud/templates/')){
+  const current=await session(req);
+  if(!current)fail('请登录后保存个人模板。',401);
+  return await personalTemplates({store,req,url,user:current.user,update,throttle,reply});
+ }
  const b=req.method==='POST'?await req.json():{};
  if(path==='/api/cloud/register'||path==='/api/cloud/login'){
  await throttle(ip,'auth',25);const username=str(b.username,40).toLowerCase(),password=String(b.password||'');if(!/^[a-z0-9_-]{3,32}$/.test(username)||password.length<12||password.length>128)fail('账号为3至32位字母、数字、下划线或短横线；密码须为12至128位');

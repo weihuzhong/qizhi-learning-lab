@@ -1,8 +1,12 @@
 // Helpers run in the browser. Keep coordinates in page pixels until export.
 export function templateInput(files){
  const ext=files.map(f=>f.name.toLowerCase().split('.').pop());
+ if(files.length===1&&ext[0]==='pdf'){
+  if(!files[0].size||files[0].size>256*1024*1024)throw Error('PDF 为空或超过 256 MB，请分卷后导入。');
+  return 'pdf';
+ }
  if(!files.length||files.length>30||files.reduce((n,f)=>n+f.size,0)>30*1024*1024)throw Error('请一次选择 1 个文档或最多 30 张图片，总计不超过 30 MB。');
- if(files.length===1&&['pdf','pptx'].includes(ext[0]))return ext[0];
+ if(files.length===1&&ext[0]==='pptx')return ext[0];
  if(ext.every(x=>['png','jpg','jpeg','webp'].includes(x)))return 'images';
  throw Error('请选择一份 PDF、PPTX 或一组 PNG、JPG、JPEG、WebP 图片。');
 }
@@ -113,9 +117,9 @@ export async function convertTemplate(files,kind,progress,forceScan=false){
    const path=location.origin+'/vendor/pdf/';
    lib=await import(path+'build/pdf.min.mjs');
    lib.GlobalWorkerOptions.workerSrc=path+'build/pdf.worker.min.mjs';
-   task=lib.getDocument({data:await files[0].arrayBuffer(),cMapUrl:path+'cmaps/',cMapPacked:true,standardFontDataUrl:path+'standard_fonts/',wasmUrl:path+'wasm/',isEvalSupported:false,maxImageSize:32000000,stopAtErrors:true});
+   task=lib.getDocument({data:await files[0].arrayBuffer(),cMapUrl:path+'cmaps/',cMapPacked:true,standardFontDataUrl:path+'standard_fonts/',wasmUrl:path+'wasm/',isEvalSupported:false,stopAtErrors:false});
    pdf=await task.promise;
-   if(pdf.numPages>30)throw Error('请将 PDF 拆分为每份不超过 30 页后再导入。');
+   if(pdf.numPages>100)throw Error('请将 PDF 拆分为每份不超过 100 页后再导入。');
   }
   const count=pdf?pdf.numPages:files.length;
   for(let i=0;i<count;i++){
@@ -125,7 +129,8 @@ export async function convertTemplate(files,kind,progress,forceScan=false){
    if(pdf){
     const page=await pdf.getPage(i+1),size=page.getViewport({scale:1});
     const viewport=page.getViewport({scale:resize(size.width,size.height)});
-    const items=forceScan?[]:templateLines((await page.getTextContent()).items,viewport,lib.Util.transform);
+    const content=forceScan?null:await page.getTextContent().catch(()=>null);
+    const items=templateLines(content?.items||[],viewport,lib.Util.transform);
     const opts={viewport,annotationMode:lib.AnnotationMode.DISABLE};
     await page.render({...opts,canvas}).promise;
     if(items.length){
@@ -145,7 +150,17 @@ export async function convertTemplate(files,kind,progress,forceScan=false){
     }finally{img.close()}
    }
    if(!lines.length){progress(label+' · 正在识别图片中的中英文…');lines=await scan()}
-   const data=background.toDataURL('image/jpeg',.93);
+   let data=background.toDataURL('image/jpeg',.93);
+   const budget=(40*1024*1024-bytes)/(count-i);
+   if(data.length>budget){
+    const small=document.createElement('canvas');
+    for(const ratio of [1,.8,.6,.45,.32]){
+     small.width=Math.round(canvas.width*ratio);small.height=Math.round(canvas.height*ratio);
+     small.getContext('2d').drawImage(background,0,0,small.width,small.height);
+     data=small.toDataURL('image/jpeg',.82);
+     if(data.length<=budget)break;
+    }
+   }
    bytes+=data.length;
    if(bytes>40*1024*1024||lines.length>600)throw Error('页面内容过多，请减少页数或简化模板再试。');
    const ranked=[...lines].sort((a,b)=>b.font-a.font||a.y-b.y);
@@ -193,6 +208,18 @@ export async function convertedDeck(source,pages,slots){
    }
    slide.addNotes(src.lines.length?'':'此页未识别到文字，已作为独立图片保留。');
   }else{
+   for(const box of templateRegions(src,p)){
+    slide.addText(box.value,{...shared,x:x+box.x*s,y:y+box.y*s,w:box.w*s,h:box.h*s,fontSize:box.size*s*72,bold:box.bold,valign:'top',
+     color:box.c,...(!src.lines.length?{fill:{color:'FFFFFF',transparency:10},margin:5}:{})});
+   }
+   slide.addNotes(p.notes||'');
+  }
+ }
+ return ppt.write({outputType:'blob',compression:true});
+}
+
+export function templateRegions(src,p){
+   const regions=[],s=13.333/Math.max(src.width,src.height);
    // Grow short sample lines into two regions that can fit a full lesson.
    const title=src.title,body=src.main;
    const H=src.height,W=src.width;
@@ -203,13 +230,9 @@ export async function convertedDeck(source,pages,slots){
     let size=Math.min((heading ? .077 : .05)*H*s*72,Math.max((heading ? .055 : .035)*H*s*72,(style.font||0)*s*72));
     const rows=value.split('\n');
     while(size>9&&rows.reduce((n,r)=>n+Math.max(1,Math.ceil(r.length*size/(w*72))),0)*size*1.35>h*72)size--;
-    slide.addText(value,{...shared,x:x+left*s,y:y+start*s,w,h,fontSize:size,bold:heading,valign:'top',
-     color:style.color||title.color||'20354A',...(!src.lines.length?{fill:{color:'FFFFFF',transparency:10},margin:5}:{})});
+    regions.push({value,x:left,y:start,w:w/s,h:h/s,size:size/(s*72),bold:heading,c:style.color||title.color||'20354A'});
    }
    place(p.title,top,split-.025*H,title,true);
    place(p.body,split,H*.94,body,false);
-   slide.addNotes(p.notes||'');
-  }
- }
- return ppt.write({outputType:'blob',compression:true});
+   return regions;
 }

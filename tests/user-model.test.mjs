@@ -174,3 +174,30 @@ test('polling live balances does not consume the key management limit',async()=>
  assert.equal((await run(model.handle,'cloud/model/remove',{},a.cookie)).status,200);
  assert.equal((await run(model.handle,'cloud/model/balance',{},a.cookie)).status,428);
 });
+
+test('private templates persist across sessions, split large files, deduplicate and enforce ownership',async()=>{
+ const store=new Store();store.set=store.setJSON.bind(store);
+ const api=createCloudApi(store),a=await register(api,'privatea'),b=await register(api,'privateb');
+ const call=(actor,owner,route='',body)=>api(new Request('https://qizhi.test/api/cloud/templates'+route.split('?')[0]+'?owner='+owner.data.user.id+'&'+(route.split('?')[1]||''),{
+  method:body===undefined?'GET':'POST',headers:{origin:'https://qizhi.test',cookie:actor?.cookie||''},body}));
+ const path='/file?name=lesson.pdf&kind=converted&pages=1';
+ const payload=JSON.stringify({converted:true,slides:[{i:0,lines:[],width:1800,height:1013,data:'data:image/jpeg;base64,'+'A'.repeat(3200000),title:{},main:{}}]});
+ assert.equal((await call(null,a)).status,401);
+ assert.equal((await call(b,a,path,payload)).status,403);
+ assert.equal((await call(a,a,path,'{}')).status,400);
+ const saved=await (await call(a,a,path,payload)).json();
+ assert.equal(saved.items[0].count,2);
+ assert.equal((await (await call(a,a,path,payload)).json()).items.length,1);
+ const file='/file?id='+saved.id;
+ assert.equal((await call(b,b,file)).status,404);
+ assert.equal((await call(b,a,file)).status,403);
+ await run(api,'cloud/logout',{},a.cookie);
+ assert.equal((await call(a,a,file)).status,401);
+ const again=await run(api,'cloud/login',{username:'privatea',password:'only-test-password-123'});
+ assert.equal((await (await call(again,a)).json()).items[0].id,saved.id);
+ assert.equal(await (await call(again,a,file)).text(),payload);
+ assert.equal((await call(b,b,'/delete?id='+saved.id,'')).status,404);
+ assert.equal((await call(again,a,'/delete?id='+saved.id,'')).status,200);
+ assert.equal((await call(again,a,file)).status,404);
+ assert.equal([...store.data.keys()].filter(k=>k.startsWith('team-originals/personal-templates/')).length,0);
+});

@@ -83,6 +83,7 @@ function json(res, status, data) {
 }
 
 function bodyLimit(path) {
+  if(path==='/api/cloud/templates/file')return 48*1024*1024;
   if (path.startsWith('/api/ppt/worker/')) return 5200000;
   if (path.startsWith('/api/cloud/')) return 1500000;
   if (path.startsWith('/api/ppt/')) return 180000;

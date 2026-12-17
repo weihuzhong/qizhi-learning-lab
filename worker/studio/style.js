@@ -55,6 +55,15 @@ body:not(.q-home) :is(.btn,.nav):not(:disabled):active{transform:scale(.98)}
 #cvOptions summary{cursor:pointer;color:var(--accent)}
 .cv-library .cv-scan{display:flex;align-items:center;gap:8px;margin-top:15px;font-size:14px}
 .cv-library #cvScan{width:16px;height:16px;flex:none;accent-color:var(--accent)}
+#cvShelf,#cvApplied{margin-block:14px;overflow-wrap:anywhere}
+#cvApplied:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,32%);align-items:center;gap:10px;padding:14px;background:#ecf3e8;color:#204a39;border-radius:12px}
+#cvApplied .btn{justify-self:start}
+#cvApplied .q-mini{grid-column:2;grid-row:1/3}
+#cvShelf>.btn{margin:4px 8px 4px 0}
+#cvShelf .cv-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+#cvShelf .cv-row strong{flex:1 1 180px;min-width:0}
+#cvShelf p,#cvStatus:not(:empty){font-size:14px;line-height:1.6;padding:8px 0}
+#cvStatus:not(:empty){font-weight:600;color:var(--accent)}
 #cvName{min-width:0;overflow-wrap:anywhere}
 .cv-library #cvStatus:empty{display:none}
 .q-resources h1{font:600 30px/36px var(--notebook-serif);margin:0}

@@ -33,7 +33,39 @@ export function lessonPages(p,b){
  });
 }
 export function installDeck(){
- const library=createCanvaLibrary();
+ const library=createCanvaLibrary(()=>{
+  if(library.active())online=false;
+  if($('cvPanel')&&library.active())$('cvPanel').open=true;
+  syncTemplate();
+  if($('qCanvas'))preview();
+  if(library.active())toast('已选用模板 · '+library.name());
+ });
+ function syncTemplate(){
+  const activeTemplate=library.active();
+  const select=$('qTheme');
+  if(select){
+   select.querySelector('[value="custom"]')?.remove();
+   if(activeTemplate)select.add(new Option('我的模板 · '+library.name(),'custom',true,true));
+   else select.value=deck().theme;
+  }
+  document.querySelectorAll('[data-instant]').forEach(btn=>btn.setAttribute('aria-pressed',String(!activeTemplate&&Number(btn.dataset.instant)===(lessonForBrief()?deck().theme:T().pptTemplate??6))));
+  const holder=$('cvApplied');
+  if(!holder)return;
+  holder.replaceChildren();holder.hidden=!activeTemplate;
+  if(!activeTemplate)return;
+  const text=document.createElement('strong');text.textContent='已选用 · '+library.name();holder.append(text);
+  const page=lessonForBrief()?deck().pages[0]:{title:'课程标题',body:'年级 · 学科'};
+  const scene=library.scene(page,0);
+  if(scene){
+   const mini=document.createElement('div');mini.className='q-mini';holder.append(mini);paint(mini,scene);
+  }else{
+   const hint=document.createElement('p');hint.textContent='PPTX 原生版式请使用「预览套版效果」查看。';holder.append(hint);
+  }
+  if(active==='templates'){
+   const use=document.createElement('button');use.className='btn primary';use.textContent=lessonForBrief()?'用当前教案制作 PPT':'前往备课';
+   use.onclick=()=>{online=false;prepTab=lessonForBrief()?'slides':'preview';go('prep')};holder.append(use);
+  }
+ }
  if(['#ppt-templates','#import-template'].includes(location.hash))active='templates';
  const themes=[
   ['自然探索','123F36','F4F6EC','E5A847','D8EADC','Microsoft YaHei'],
@@ -59,7 +91,7 @@ export function installDeck(){
  function compose(d,n){
   const page=d.pages[n],t=themes[d.theme]||themes[0];
   const photo=images[n];
-  return classroomScene(page,n,d.pages.length,t,photo);
+  return library.scene(page,n)||classroomScene(page,n,d.pages.length,t,photo);
  }
  function issues(scene){
   const result=[];
@@ -115,7 +147,8 @@ export function installDeck(){
  }
  function dataUri(blob){return new Promise((resolve,reject)=>{const r=new FileReader;r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
  async function pptBlob(){
-  const d=deck(),ppt=new window.PptxGenJS();
+  const d=deck();if(library.active())return library.export(d.pages);
+  const ppt=new window.PptxGenJS();
   ppt.layout='LAYOUT_WIDE';ppt.author='启知未来';ppt.title=T().lesson.title;
   for(const [n,page]of d.pages.entries()){
    const slide=ppt.addSlide(),scene=compose(d,n);
@@ -165,11 +198,11 @@ export function installDeck(){
    btn.setAttribute('aria-pressed',String(i===(lessonForBrief()?deck().theme:T().pptTemplate??6)));
    paint(btn.firstChild,classroomScene({...cover,layout:'封面'},0,1,themes[i]));
    btn.onclick=()=>{
-    T().pptTemplate=i;
+    library.disable();T().pptTemplate=i;
     if(lessonForBrief()){
      deck().theme=i;online=false;prepTab='slides';saveTeaching();
      if(active!=='prep')go('prep');
-     else { $('qTheme').value=i;preview();bindGallery() }
+     else { syncTemplate();preview();bindGallery() }
      $('qCanvas')?.scrollIntoView({block:'center'});
     }else{saveTeaching();go('prep');toast('已选择'+themes[i][0]+'，完成教案后可在课件中查看')}
    };
@@ -183,7 +216,7 @@ export function installDeck(){
    const container=document.querySelector('.q-resources');
    container?.querySelector('h1')?.insertAdjacentHTML('afterend',gallery()+'<details class="cv-open"><summary>导入 PDF、图片或 PPTX · 可画模板库</summary>'+library.markup()+'</details>');
    bindGallery();
-   library.bind();
+   library.bind();syncTemplate();
    if(location.hash==='#import-template'&&container){
     const details=container.querySelector('.cv-open');
     if(details){details.open=true;requestAnimationFrame(()=>$('cvFile')?.scrollIntoView({block:'center'}))}
@@ -191,12 +224,12 @@ export function installDeck(){
   }
   if(!$('qCanvas'))return;
   $('cvPanel').insertAdjacentHTML('beforebegin',gallery());bindGallery();
-  library.bind(()=>deck().pages);
+  library.bind(()=>deck().pages);syncTemplate();
   if(!$('cvClear').hidden)$('cvPanel').open=true;
   const d=deck(),p=d.pages[current];preview();
   document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{current=Number(b.dataset.pg);render()});
   const update=()=>{saveTeaching();preview()};
-  $('qTheme').onchange=e=>{T().pptTemplate=d.theme=Number(e.target.value);update();bindGallery()};
+  $('qTheme').onchange=e=>{if(e.target.value==='custom')return;library.disable();T().pptTemplate=d.theme=Number(e.target.value);syncTemplate();update();bindGallery()};
   $('qLayout').onchange=e=>{p.layout=e.target.value;delete p.art;update()};
   for(const k of ['title','body','notes'])$('q'+k[0].toUpperCase()+k.slice(1)).oninput=e=>{p[k]=e.target.value;update()};
   bindId('qPresent',()=>{
