@@ -15,7 +15,12 @@ async function fixture(){
  const f={calls,media,cloudStore};
  const fetcher=async(url,opt)=>{
   calls.push({url,opt});
-  if(url.startsWith('https://cdn.klingai.com/'))return new Response(media);
+  if(url==='https://api.replicate.com/v1/account')return Response.json({username:'testuser'});
+  if(url.startsWith('https://api.replicate.com/v1/')){
+   if(f.timeout)throw Error('timeout');
+   return Response.json(opt.method==='POST'?{id:'pred42'}:{status:'succeeded',output:'https://replicate.delivery/test.mp4'});
+  }
+  if(url.startsWith('https://replicate.delivery/')||url.startsWith('https://cdn.klingai.com/'))return new Response(media);
   if(opt.method==='POST'&&f.timeout)throw Error('timeout');
   return Response.json({code:0,data:opt.method==='POST'?{task_id:'job-42'}:{task_status:'succeed',task_result:{videos:[{url:f.cdn||'https://cdn.klingai.com/result.mp4'}]}}});
  };
@@ -66,4 +71,32 @@ test('超时只按外部编号查单，不重发；拒绝未知媒体来源',asy
  assert.equal((await call('poll',task)).status,502);
  assert.ok(calls.at(-1).url.endsWith('/'+task.id));
  assert.equal(calls.filter(c=>c.opt.method==='POST').length,1);
+});
+test('单 API Key 只发往 Replicate，验证、报价、创建、查询和保存',async()=>{
+ const {call,task,calls,cloudStore}=await fixture();
+ const apiKey='r8_syntheticTestKeyOnly';
+ assert.equal((await call('bind',{region:'replicate',apiKey:'sk-unrelated-key'})).status,400);
+ assert.equal((await call('bind',{region:'cn',apiKey})).status,400);
+ const bound=await call('bind',{region:'replicate',apiKey});
+ assert.equal(bound.status,200);
+ assert.equal(calls.at(-1).url,'https://api.replicate.com/v1/account');
+ assert.equal(calls.at(-1).opt.headers.authorization,'Bearer '+apiKey);
+ const list=(await call('list')).data;
+ assert.equal(list.price,35);
+ assert.ok(!JSON.stringify([list,...cloudStore.data]).includes(apiKey));
+ const job={...task,version:list.version};
+ assert.equal((await call('create',job)).status,409);
+ Object.assign(job,{confirm:'replicate:kling-v2.6:5:off',price:35});
+ assert.equal((await call('create',job)).status,200);
+ assert.equal(calls.at(-1).url,'https://api.replicate.com/v1/models/kwaivgi/kling-v2.6/predictions');
+ assert.deepEqual(JSON.parse(calls.at(-1).opt.body).input,{prompt:task.prompt,duration:5,generate_audio:false,aspect_ratio:'16:9'});
+ assert.equal((await call('poll',job)).data.state,'saved');
+ assert.equal(calls.at(-2).url,'https://api.replicate.com/v1/predictions/pred42');
+ assert.equal(calls.at(-1).opt.headers,undefined);
+});
+test('可灵直连单框接受完整凭证，原绑定方式仍可用',async()=>{
+ const {call,calls}=await fixture();
+ const saved=await call('bind',{region:'cn',apiKey:'Access Key: fake-access-only Secret Key: fake-secret-only'});
+ assert.equal(saved.status,200);
+ assert.match(calls.at(-1).url,/^https:\/\/api-beijing\.klingai\.com\//);
 });

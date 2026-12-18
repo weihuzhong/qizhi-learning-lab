@@ -5,16 +5,17 @@ export function klingPanel(host,course){
  <p>本机动画免费。可灵按镜头单独计费，使用开放平台密钥，与 DeepSeek 额度分开。</p>
  <div data-k="account"></div>
  <div data-k="bindBox" hidden>
- <div class="vc-row"><select aria-label="可灵服务区" data-k="region"><option value="cn">中国内地</option><option value="global">国际区</option></select>
- <input data-k="ak" placeholder="Access Key" aria-label="Access Key" type="password" autocomplete="off">
- <input data-k="sk" placeholder="Secret Key" aria-label="Secret Key" type="password" autocomplete="new-password">
+ <div class="vc-row"><select aria-label="视频服务商" data-k="region"><option value="replicate">Replicate · 可灵 2.6</option><option value="cn">可灵直连 · 中国内地</option><option value="global">可灵直连 · 国际区</option></select>
+ <input data-k="apiKey" placeholder="Replicate API Key（r8_ 开头）" aria-label="视频 API Key" type="password" autocomplete="new-password" spellcheck="false">
  <button type="button" class="btn" data-k="bind">验证并绑定</button></div>
- <p>通过只读任务列表验证，密钥加密保存在当前账号。<a href="https://klingai.com/dev" target="_blank" rel="noopener noreferrer">前往可灵开放平台 ↗</a></p></div>
+ <p data-k="repHint">请使用 <a href="https://replicate.com/account/api-tokens" target="_blank" rel="noopener noreferrer">Replicate API Key ↗</a>。仅向 Replicate 验证账号，生成时由该平台处理画面描述并计费。<a href="https://replicate.com/kwaivgi/kling-v2.6" target="_blank" rel="noopener noreferrer">查看模型价格 ↗</a></p>
+ <p data-k="officialHint" hidden>可灵官方直连需要两项密钥。在 <a href="https://klingai.com/dev/api-key" target="_blank" rel="noopener noreferrer">可灵开放平台 ↗</a> 复制完整凭证，或将两项用冒号连接后粘贴。密钥仅发往可灵验证。</p>
+ <p>验证免费，密钥加密保存在当前账号。请勿填写 DeepSeek 密钥。</p></div>
  <div data-k="editor" hidden>
  <div class="vc-row"><strong data-k="title"></strong><select aria-label="镜头风格" data-k="style"><option>温暖的儿童绘本动画</option><option>自然纪录片</option><option>立体卡通动画</option><option>水彩手绘动画</option></select>
  <button type="button" data-k="reset" class="btn">按讲稿重填</button></div>
  <textarea aria-label="发送给可灵的画面描述" data-k="prompt" maxlength="1200"></textarea>
- <p>仅将上方画面描述发给可灵。请删去师生个人信息，避免让模型生成公式、文字或精确实验数据。</p>
+ <p>仅将上方画面描述提交给已绑定的视频服务商。请删去师生个人信息，避免让模型生成公式、文字或精确实验数据。</p>
  <div class="vc-row"><label>本课镜头上限 <input type="number" min="1" max="100" step="1" data-k="limit" value="3"></label>
  <button type="button" class="btn primary" data-k="create">核对费用并提交本页</button></div>
  <p data-k="cost"></p></div>
@@ -22,7 +23,7 @@ export function klingPanel(host,course){
  <p data-k="note" role="status"></p>
  <div data-k="items"></div>
  <div data-k="watch" hidden><video controls playsinline></video><a class="btn" download>下载原片</a></div>
- <p>打开面板时自动查询排队任务。关闭后可灵会继续处理，请及时回来查询并保存到个人镜头库。删除或解绑不会退款。</p>
+ <p>打开面板时自动查询排队任务。关闭后服务商会继续处理，请及时回来查询并保存到个人镜头库。Replicate 的临时文件通常只保留 1 小时。删除或解绑不会退款。</p>
  </div></details><div data-k="used" hidden></div>`;
  const el=k=>host.querySelector('[data-k="'+k+'"]'),panel=host.querySelector('details');
  const watch=el('watch'),preview=watch.querySelector('video'),download=watch.querySelector('a');
@@ -31,6 +32,7 @@ export function klingPanel(host,course){
  const valid=()=>host.isConnected&&owner===cloud.user?.id;
  const current=()=>items.filter(x=>x.lesson===lesson);
  const count=()=>current().filter(x=>x.state!=='failed').length;
+ const provider=()=>state.region==='replicate'?'Replicate':state.region==='cn'?'可灵中国内地':'可灵国际区';
  const price=()=>'$'+(state.price/100).toFixed(2);
  async function apiCall(op,data={},signal){
   if(!owner||!valid())throw Error('请先登录启知未来，再打开镜头库。');
@@ -68,7 +70,7 @@ export function klingPanel(host,course){
  function costs(){
   if(!state.price)return;
   const limit=Number(el('limit').value);
-  el('cost').textContent='可灵 2.6 标准版 · 5 秒无声 · 16:9。国际区参考价 '+price()+' / 条。本课已记录 '+count()+' 条，按数量上限估算 $'+(limit*state.price/100).toFixed(2)+'。上限按库内待处理和已保存的本课镜头计数，删除会释放名额。实际扣费以可灵套餐为准。';
+  el('cost').textContent=provider()+' · 可灵 2.6 · 5 秒无声 · 16:9。'+(state.region==='replicate'?'参考价 ':'国际区参考价 ')+price()+' / 条。本课已记录 '+count()+' 条，按数量上限估算 $'+(limit*state.price/100).toFixed(2)+'。上限按库内待处理和已保存的本课镜头计数，删除会释放名额。实际扣费以服务商账单为准。';
  }
  function update(){
   el('title').textContent='第 '+(page+1)+' 页画面描述';
@@ -82,7 +84,7 @@ export function klingPanel(host,course){
   const ordered=course?[...current(),...items.filter(x=>x.lesson!==lesson)]:items;
   for(const job of ordered){
    const row=document.createElement('div');row.className='vc-row';
-   const label=document.createElement('span');label.textContent=job.title+' · 第 '+(job.page+1)+' 页 · '+new Date(job.created).toLocaleString('zh-CN')+' · '+({pending:'等待结果',saved:'已保存',failed:'失败'})[job.state];
+   const label=document.createElement('span');label.textContent=job.title+' · 第 '+(job.page+1)+' 页 · '+new Date(job.created).toLocaleString('zh-CN')+' · '+({pending:'等待结果',saved:'已保存',failed:'失败',unknown:'提交结果未知，请先到 Replicate 核对'})[job.state];
    row.append(label);
    if(job.state==='pending'){
     const task=document.createElement('small');task.textContent='查询编号 '+(job.providerId||job.id);row.append(task);
@@ -100,7 +102,7 @@ export function klingPanel(host,course){
     });
    }
    if(job.state!=='pending')button(row,'删除',async()=>{
-    if(!confirm('永久删除此镜头记录和已保存的原片？'))return;
+    if(!confirm(job.state==='unknown'?'请先核对 Replicate 账单。删除记录不会取消任务或退款，确认删除？':'永久删除此镜头记录和已保存的原片？'))return;
     await apiCall('remove',{id:job.id});stopVideo();
     for(const n in chosen)if(chosen[n]===job.id)delete chosen[n];
     await listJobs();
@@ -114,7 +116,7 @@ export function klingPanel(host,course){
   el('bindBox').hidden=state.bound;
   el('editor').hidden=!course||!state.bound;
   if(state.bound){
-   account.textContent='可灵已绑定 · '+(state.region==='cn'?'中国内地':'国际区')+'　';
+   account.textContent='已绑定 · '+provider()+'　';
    button(account,'解除绑定',async()=>{
     if(confirm('解除可灵密钥绑定？已提交的任务会继续处理，重新绑定原账号后可查询。')){await apiCall('unbind');await listJobs()}
    });
@@ -124,13 +126,19 @@ export function klingPanel(host,course){
  async function poll(job){
   const result=await apiCall('poll',{id:job.id});
   items=items.filter(j=>j.id!==job.id);items.push(result);update();
-  note.textContent=result.state==='saved'?'已保存到个人镜头库。请预览后选择使用。':result.state==='failed'?'任务失败，请在可灵控制台核对。':'可灵正在处理，稍后自动查询。';
+  note.textContent=result.state==='saved'?'已保存到个人镜头库。请预览后选择使用。':result.state==='failed'?'任务失败，请在对应服务商控制台核对。':'可灵正在处理，稍后自动查询。';
  }
  el('list').onclick=()=>run(listJobs);
+ el('region').onchange=()=>{
+  const direct=el('region').value!=='replicate';
+  el('apiKey').value='';
+  el('apiKey').placeholder=direct?'Access Key:Secret Key':'Replicate API Key（r8_ 开头）';
+  el('repHint').hidden=direct;el('officialHint').hidden=!direct;
+ };
  el('bind').onclick=()=>run(async()=>{
-  const ak=el('ak').value.trim(),sk=el('sk').value.trim();
-  el('ak').value=el('sk').value='';
-  await apiCall('bind',{ak,sk,region:el('region').value});await listJobs();
+  const apiKey=el('apiKey').value.trim();
+  el('apiKey').value='';
+  await apiCall('bind',{apiKey,region:el('region').value});await listJobs();
  });
  function populate(){
   if(!course)return;
@@ -145,14 +153,14 @@ export function klingPanel(host,course){
   if(!prompt||!el('limit').checkValidity()||!limit)throw Error('请填写镜头说明和 1 到 100 的数量上限。');
   if(current().some(j=>j.page===page&&j.state==='pending'))throw Error('本页已有任务，请先查询结果。');
   if(count()>=limit)throw Error('已达到本课镜头数量上限。');
-  if(!confirm('将本页画面描述提交至个人可灵账户，生成一个 5 秒无声镜头。国际区参考价 '+price()+'，实际按可灵套餐扣费，提交后不能撤销。确认付费生成第 '+(page+1)+' 页镜头？'))return;
+  if(!confirm('将本页画面描述提交至 '+provider()+'，生成一个 5 秒无声镜头。参考价 '+price()+'，实际按该服务商账单扣费，提交后不能撤销。确认付费生成第 '+(page+1)+' 页镜头？'))return;
   try{
-   await apiCall('create',{prompt,lesson,title:course.title.slice(0,120),page,version:state.version,limit,id:crypto.randomUUID(),price:state.price,confirm:'kling-v2-6:std:5:off'});
-   note.textContent='已提交，等待可灵处理。';
+   await apiCall('create',{prompt,lesson,title:course.title.slice(0,120),page,version:state.version,limit,id:crypto.randomUUID(),price:state.price,confirm:state.region==='replicate'?'replicate:kling-v2.6:5:off':'kling-v2-6:std:5:off'});
+   note.textContent='已提交，等待服务商处理。';
   }finally{await listJobs()}
  });
  panel.ontoggle=()=>{
-  if(!panel.open){el('ak').value=el('sk').value='';stopVideo();clearTimeout(timer);return}
+  if(!panel.open){el('apiKey').value='';stopVideo();clearTimeout(timer);return}
   if(!owner){note.textContent='请先登录启知未来，再使用个人可灵镜头。';el('list').hidden=true;return}
   run(async()=>{
    if(course){
