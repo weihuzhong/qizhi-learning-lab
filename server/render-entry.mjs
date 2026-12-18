@@ -61,7 +61,7 @@ const origin = new URL(process.env.RENDER_EXTERNAL_URL || 'http://localhost:' + 
 const apiRoute = /^\/api\/(?:status$|chat$|lesson(?:\/|$)|cloud\/|deck\/|ppt\/)/;
 import {extras} from '../worker/studio/files.js';
 const assets = new Map([
-  ...['video','voice-worker'].map(n=>['/vendor/voice/'+n+'.js',['vendor/voice/'+n+'.js','text/javascript']]),
+  ...['voice-worker','video','film'].map(n=>['/vendor/voice/'+n+'.js',['vendor/voice/'+n+'.js','text/javascript']]),
   ...extras.map(([name,type])=>['/'+name,[name,type]]),
   ['/downloads/portable.zip',['portable.zip','application/zip']],
   ['/sw.js',['sw.js','text/javascript; charset=utf-8']],

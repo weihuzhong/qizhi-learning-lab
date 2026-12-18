@@ -1,5 +1,6 @@
 import {Output,BufferTarget,Mp4OutputFormat,CanvasSource,AudioBufferSource,canEncodeVideo} from 'mediabunny';
 import {registerAacEncoder} from '@mediabunny/aac-encoder';
+import {shots,frame} from '/vendor/voice/film.js';
 import {segments} from './segments.js';
 globalThis[Symbol.for('@mediabunny/aac-encoder:workerUrl')]='/vendor/voice/aac.js';
 registerAacEncoder();
@@ -26,7 +27,7 @@ function soundtrack(samples,pause){
  for(let i=0;i<samples.length;i++)channel[i]=samples[i]*.91/peak*Math.min(1,i/220,(samples.length-i)/220);
  return buffer;
 }
-export async function generate({pages,raster,speed,signal,progress}){
+export async function generate({pages,animated,raster,speed,signal,progress}){
  const parts=pages.map(p=>segments(p.text));
  if(parts.some(lines=>!lines.length))throw Error('请为每页填写可朗读的讲稿。');
  const total=parts.flat().length;
@@ -44,17 +45,20 @@ export async function generate({pages,raster,speed,signal,progress}){
   await output.start();
   for(const [n,page] of pages.entries()){
    signal.throwIfAborted();
-   const slide=await raster(page.index);
+   const slide=animated?null:await raster(page.index);
+   const plan=animated?shots(page):null;
    for(const [j,line] of parts[n].entries()){
     signal.throwIfAborted();
     progress(count,total,page.index,line);
     const samples=await speak(worker,line,speed,signal);
     const last=j===parts[n].length-1;
     const buffer=soundtrack(samples,/[？?]$/.test(line)?1.8:last?.8:/[，、：]$/.test(line)?.12:.33);
-    const frames=Math.max(2,Math.ceil(buffer.duration*4));
+    const frames=Math.max(2,Math.ceil(buffer.duration*(animated?24:4)));
     async function draw(){
      for(let k=0;k<frames;k++){
       signal.throwIfAborted();
+      if(animated)frame(ctx,plan[j],k/(frames-1),ticks/rate+k*buffer.duration/frames,k*buffer.duration/frames<samples.length/rate);
+      else {
       ctx.fillStyle='#102f2b';ctx.fillRect(0,0,1920,1080);
       ctx.drawImage(slide,128,14,1664,936);
       ctx.fillStyle='#ebc784';ctx.fillRect(0,1073,1920*(count+k/(frames-1))/total,7);
@@ -65,13 +69,14 @@ export async function generate({pages,raster,speed,signal,progress}){
       [...'虚拟课堂'].forEach((c,i)=>ctx.fillText(c,49,168+i*42));
       ctx.textAlign='center';ctx.fillStyle='#fffdf4';ctx.font='bold 49px sans-serif';
       ctx.fillText(line,960,1026,1740);
+      }
       await video.add(ticks/rate+k*buffer.duration/frames,buffer.duration/frames);
      }
     }
     await Promise.all([audio.add(buffer),draw()]);
     ticks+=buffer.length;count++;
    }
-   slide.width=0;
+   if(slide)slide.width=0;
   }
   progress(total,total);
   await output.finalize();signal.throwIfAborted();

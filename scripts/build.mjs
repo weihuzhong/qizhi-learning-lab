@@ -34,6 +34,6 @@ await writeFile('public/sw.js','const version="qizhi-shell-'+digest.digest('hex'
 import {buildPortable} from './portable.mjs';
 await buildPortable();
 
-for(const name of ['voice-worker','video']){
+for(const name of ['voice-worker','video','film']){
  await build({entryPoints:['worker/classroom/'+name+'.js'],outfile:'public/vendor/voice/'+name+'.js',format:'esm',bundle:true,minify:true,external:['/vendor/*'],loader:{'.txt':'text'},legalComments:'eof'});
 }

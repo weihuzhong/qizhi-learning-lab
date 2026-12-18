@@ -10,7 +10,7 @@ dialog.vc{width:min(1020px,94vw);max-height:92dvh;padding:clamp(16px,3vw,36px);b
 .vc p{font-size:14px;line-height:1.7;color:#476059;overflow-wrap:anywhere;margin:14px 0}
 .vc fieldset{margin:0;padding:0;border:0;min-width:0}
 .vc-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px}
-.vc .q-mini{margin-bottom:12px;border-radius:8px}
+.vc-mode{margin-bottom:16px}.vc #vcSeek{width:100%;height:12px;padding:0;accent-color:#217c68;margin:0 0 12px;cursor:ew-resize}.vc #vcFilm{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;margin-bottom:12px}.vc .q-mini{margin-bottom:12px;border-radius:8px}
 .vc textarea{display:block;box-sizing:border-box;padding:14px;width:100%;min-height:185px;line-height:1.85;font-size:17px;margin:12px 0;border:1px solid #ccd9d1;border-radius:10px;background:white;resize:vertical;color:inherit}
 .vc select{width:auto;padding:7px}
 .vc progress{width:75%;accent-color:#21594e}
