@@ -29,3 +29,16 @@ for(const file of readdirSync(new URL('../../'+serif+'files/',import.meta.url)))
  if(file.endsWith('.woff2'))extras.push(['vendor/serif/files/'+file,'font/woff2',serif+'files/'+file]);
 }
 extras.push(['vendor/serif/index.css','text/css',serif+'index.css'],['vendor/serif/LICENSE','text/plain',serif+'LICENSE']);
+
+for(const name of ['ort.wasm.min.mjs','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm']){
+ extras.push(['vendor/voice/'+name,name.endsWith('.wasm')?'application/wasm':'text/javascript','node_modules/onnxruntime-web/dist/'+name]);
+}
+extras.push(['vendor/voice/voice.onnx','application/octet-stream','worker/classroom/voice.onnx'],
+ ['vendor/voice/MeloTTS-LICENSE.txt','text/plain','worker/classroom/MeloTTS-LICENSE.txt'],
+ ['vendor/voice/aac.js','text/javascript','node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.worker.js']);
+for(const [name,path] of Object.entries({
+ 'AAC-BUILD':'@mediabunny/aac-encoder/README.md',
+ 'LGPL':'@mediabunny/aac-encoder/licenses/ffmpeg/COPYING.LGPLv2.1',
+ 'MPL':'mediabunny/LICENSE','pinyin-pro':'pinyin-pro/LICENSE'
+}))extras.push(['vendor/voice/'+name+'.txt','text/plain','node_modules/'+path]);
+extras.push(['vendor/voice/ORT-LICENSE.txt','text/plain','worker/classroom/ORT-LICENSE.txt']);

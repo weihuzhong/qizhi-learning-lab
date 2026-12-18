@@ -214,9 +214,11 @@ export function installDeck(){
    };
   });
  }
+ const bindClassroom=createClassroom(()=>{const d=deck();return {lesson:T().lesson,pages:d.pages,scenes:d.pages.map((_,n)=>compose(d,n))}},paint);
  const prior=render;
  render=function(){
   prior();
+  bindClassroom();
   bindId('qOnline',()=>{online=true;render()});bindId('qLocal',()=>{online=false;render()});
   if(active==='templates'){
    const container=document.querySelector('.q-resources');

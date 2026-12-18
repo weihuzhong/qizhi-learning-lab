@@ -61,6 +61,7 @@ const origin = new URL(process.env.RENDER_EXTERNAL_URL || 'http://localhost:' + 
 const apiRoute = /^\/api\/(?:status$|chat$|lesson(?:\/|$)|cloud\/|deck\/|ppt\/)/;
 import {extras} from '../worker/studio/files.js';
 const assets = new Map([
+  ...['video','voice-worker'].map(n=>['/vendor/voice/'+n+'.js',['vendor/voice/'+n+'.js','text/javascript']]),
   ...extras.map(([name,type])=>['/'+name,[name,type]]),
   ['/downloads/portable.zip',['portable.zip','application/zip']],
   ['/sw.js',['sw.js','text/javascript; charset=utf-8']],
@@ -232,12 +233,12 @@ createServer(async (req, res) => {
     res.writeHead(200, {
       'content-type': asset[1],
       'content-length': asset[0].length,
-      'cache-control': asset[1].startsWith('text/html') || url.pathname==='/sw.js' ? 'no-cache' : 'public, max-age=300',
+      'cache-control': asset[1].startsWith('text/html') || url.pathname==='/sw.js' ? 'no-cache' : url.pathname.endsWith('.onnx') || url.pathname.endsWith('.wasm') ? 'public, max-age=604800' : 'public, max-age=300',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'same-origin',
       'content-security-policy': url.pathname === '/office-preview.html'
         ? "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts"
-        : "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; connect-src 'self' " + new URL(pptRunner).origin + "; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+        : "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; media-src 'self' blob:; style-src 'unsafe-inline' 'self'; img-src 'self' data:; connect-src 'self' " + new URL(pptRunner).origin + "; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
     });
     res.end(req.method === 'HEAD' ? undefined : asset[0]);
   } catch {

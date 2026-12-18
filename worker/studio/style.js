@@ -1,6 +1,22 @@
 import {landingStyle} from './landing-style.js';
 export const visual=`<link rel="stylesheet" href="/vendor/serif/index.css"><style>
 ${landingStyle}
+.vc-entry,.vc-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.vc-entry{background:#edf3ea;border:1px solid #d7e4d9;color:#194e43;padding:12px 18px;border-radius:14px;margin:14px 0}
+.vc-entry span{flex:1;font-size:14px}
+dialog.vc{width:min(1020px,94vw);max-height:92dvh;padding:clamp(16px,3vw,36px);border:0;border-radius:22px;background:#fffcf5;color:#173d34;margin:auto;overflow:auto}
+.vc::backdrop{background:#0a251fc2}
+.vc h2{margin:0;font-size:28px}
+.vc p{font-size:14px;line-height:1.7;color:#476059;overflow-wrap:anywhere;margin:14px 0}
+.vc fieldset{margin:0;padding:0;border:0;min-width:0}
+.vc-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px}
+.vc .q-mini{margin-bottom:12px;border-radius:8px}
+.vc textarea{display:block;box-sizing:border-box;padding:14px;width:100%;min-height:185px;line-height:1.85;font-size:17px;margin:12px 0;border:1px solid #ccd9d1;border-radius:10px;background:white;resize:vertical;color:inherit}
+.vc select{width:auto;padding:7px}
+.vc progress{width:75%;accent-color:#21594e}
+.vc video{display:block;width:100%;max-height:54vh;background:#102f2b;margin:12px 0}
+.vc [hidden]{display:none!important}
+@media(max-width:760px){.vc-grid{grid-template-columns:minmax(0,1fr)}.vc-entry span{display:none}.vc textarea{min-height:120px}}
 .credit-meter:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;padding:12px 16px;background:#eff4e9;color:#234939;border-radius:10px;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
 .credit-meter label{display:flex;align-items:center;gap:7px;cursor:pointer;margin:0}
 .credit-meter input{width:17px;height:17px;margin:0;accent-color:#215741}

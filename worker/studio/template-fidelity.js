@@ -141,16 +141,12 @@ export function pdfPictures(ops,lib,view){
 
 // Freeze the browser's actual line breaks in a separate presentation copy.
 // Keep native editable text in the normal export and notes in both copies.
-export async function fixedTemplateDeck(pages,scenes,paint,progress){
- const ppt=new window.PptxGenJS();
- ppt.layout='LAYOUT_WIDE';ppt.title=pages[0].title;ppt.author='启知未来';
+export async function rasterSlide(scene,paint,i){
  const root=document.createElement('div');
  root.className='q-mini';root.setAttribute('aria-hidden','true');
  Object.assign(root.style,{position:'fixed',top:'0',left:'-4000px',width:'1920px',height:'1080px',maxWidth:'none',pointerEvents:'none'});
  document.body.appendChild(root);
  try{
-  for(const [i,scene] of scenes.entries()){
-   progress(i+1,scenes.length);
    paint(root,scene);
    const elements=Array.from(root.children);
    await Promise.all(elements.filter(el=>el.tagName==='IMG').map(el=>el.decode()));
@@ -164,7 +160,13 @@ export async function fixedTemplateDeck(pages,scenes,paint,progress){
     const x=rect.x-bounds.x,y=rect.y-bounds.y;
     if(a.photo){ctx.drawImage(el,x,y,rect.width,rect.height);continue}
     ctx.fillStyle='#'+a.c;
-    if(a.value==null){ctx.fillRect(x,y,rect.width,rect.height);continue}
+    if(a.value==null){
+     ctx.beginPath();
+     if(a.circle)ctx.ellipse(x+rect.width/2,y+rect.height/2,rect.width/2,rect.height/2,0,0,2*Math.PI);
+     else if(a.points)a.points.forEach(([px,py],k)=>ctx[k?'lineTo':'moveTo'](px*1.5,py*1.5));
+     else ctx.rect(x,y,rect.width,rect.height);
+     ctx.fill();continue;
+    }
     const style=getComputedStyle(el),range=document.createRange();
     ctx.font=style.fontStyle+' '+style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
     if('letterSpacing' in ctx)ctx.letterSpacing=style.letterSpacing;
@@ -185,13 +187,23 @@ export async function fixedTemplateDeck(pages,scenes,paint,progress){
      ctx.fillText(line.text,line.x,line.y,Math.max(1,x+rect.width-line.x));
     }
    }
+   return canvas;
+ }finally{root.remove()}
+}
+
+export async function fixedTemplateDeck(pages,scenes,paint,progress){
+ const ppt=new window.PptxGenJS();
+ ppt.layout='LAYOUT_WIDE';ppt.title=pages[0].title;ppt.author='启知未来';
+  for(const [i,scene] of scenes.entries()){
+   progress(i+1,scenes.length);
+   const canvas=await rasterSlide(scene,paint,i);
    const slide=ppt.addSlide();
    slide.addImage({data:canvas.toDataURL('image/jpeg',.96),x:0,y:0,w:13.333333,h:7.5});
    slide.addNotes([pages[i].title,pages[i].body,pages[i].notes].filter(Boolean).join('\n'));
    canvas.width=0;
   }
   return await ppt.write({outputType:'blob',compression:true});
- }finally{root.remove()}
+
 }
 
 export function nativeTemplatePlan(slides,pages,slots={}){
