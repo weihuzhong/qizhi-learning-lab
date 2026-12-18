@@ -1,4 +1,4 @@
-import {Output,BufferTarget,Mp4OutputFormat,CanvasSource,AudioBufferSource,canEncodeVideo} from 'mediabunny';
+import {Input,BlobSource,MP4,CanvasSink,Output,BufferTarget,Mp4OutputFormat,CanvasSource,AudioBufferSource,canEncodeVideo} from 'mediabunny';
 import {registerAacEncoder} from '@mediabunny/aac-encoder';
 import {shots,frame} from '/vendor/voice/film.js';
 import {segments} from './segments.js';
@@ -27,7 +27,35 @@ function soundtrack(samples,pause){
  for(let i=0;i<samples.length;i++)channel[i]=samples[i]*.91/peak*Math.min(1,i/220,(samples.length-i)/220);
  return buffer;
 }
-export async function generate({pages,animated,raster,speed,signal,progress}){
+async function intro(blob){
+ const input=new Input({source:new BlobSource(blob),formats:[MP4]});
+ try{
+  const track=await input.getPrimaryVideoTrack();
+  if(!track||!await track.canDecode())throw Error('当前浏览器无法解码此镜头，请取消选用后再试。');
+  const sink=new CanvasSink(track,{poolSize:3});
+  const stream=sink.canvases();
+  let next=await stream.next(),held;
+  return {
+   async render(ctx,t,line){
+    if(t>=5)return false;
+    while(!next.done&&next.value.timestamp<=t){
+     held=next.value;next=await stream.next();
+    }
+    if(!held||next.done&&t>=held.timestamp+held.duration)return false;
+    const source=held.canvas,scale=Math.min(1920/source.width,1080/source.height);
+    const w=source.width*scale,h=source.height*scale;
+    ctx.fillStyle='#102f2b';ctx.fillRect(0,0,1920,1080);
+    ctx.drawImage(source,(1920-w)/2,(1080-h)/2,w,h);
+    ctx.fillStyle='#092822d9';ctx.fillRect(0,952,1920,128);
+    ctx.textAlign='center';ctx.fillStyle='#fffdf4';ctx.font='bold 49px sans-serif';
+    ctx.fillText(line,960,1027,1740);
+    return true;
+   },
+   async close(){try{await stream.return()}finally{input.dispose()}}
+  };
+ }catch(e){input.dispose();throw e}
+}
+export async function generate({pages,animated,loadClip,raster,speed,signal,progress}){
  const parts=pages.map(p=>segments(p.text));
  if(parts.some(lines=>!lines.length))throw Error('请为每页填写可朗读的讲稿。');
  const total=parts.flat().length;
@@ -40,13 +68,18 @@ export async function generate({pages,animated,raster,speed,signal,progress}){
  output.addVideoTrack(video);output.addAudioTrack(audio);
  const ctx=canvas.getContext('2d',{alpha:false});
  const worker=new Worker('/vendor/voice/voice-worker.js',{type:'module'});
- let count=0,ticks=0;
+ let count=0,ticks=0,clip;
  try{
   await output.start();
   for(const [n,page] of pages.entries()){
    signal.throwIfAborted();
    const slide=animated?null:await raster(page.index);
    const plan=animated?shots(page):null;
+   const start=ticks;
+   if(animated&&page.clip){
+    signal.throwIfAborted();
+    clip=await intro(await loadClip(page.clip,signal));
+   }
    for(const [j,line] of parts[n].entries()){
     signal.throwIfAborted();
     progress(count,total,page.index,line);
@@ -57,7 +90,11 @@ export async function generate({pages,animated,raster,speed,signal,progress}){
     async function draw(){
      for(let k=0;k<frames;k++){
       signal.throwIfAborted();
-      if(animated)frame(ctx,plan[j],k/(frames-1),ticks/rate+k*buffer.duration/frames,k*buffer.duration/frames<samples.length/rate);
+      const local=k*buffer.duration/frames;
+      if(animated){
+       const displayed=clip&&await clip.render(ctx,(ticks-start)/rate+local,line);
+       if(!displayed)frame(ctx,plan[j],k/(frames-1),ticks/rate+local,local<samples.length/rate);
+      }
       else {
       ctx.fillStyle='#102f2b';ctx.fillRect(0,0,1920,1080);
       ctx.drawImage(slide,128,14,1664,936);
@@ -76,6 +113,7 @@ export async function generate({pages,animated,raster,speed,signal,progress}){
     await Promise.all([audio.add(buffer),draw()]);
     ticks+=buffer.length;count++;
    }
+   if(clip){await clip.close();clip=null}
    if(slide)slide.width=0;
   }
   progress(total,total);
@@ -84,5 +122,5 @@ export async function generate({pages,animated,raster,speed,signal,progress}){
  }catch(e){
   if(output.state==='started')await output.cancel().catch(()=>{});
   throw e;
- }finally{worker.terminate();canvas.width=0}
+ }finally{worker.terminate();canvas.width=0;await clip?.close()}
 }

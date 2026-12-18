@@ -24,8 +24,8 @@ export function createClassroom(snapshot,paint){
  let draft;
  function open(){
   const {lesson,pages,scenes}=snapshot();
-  const key=JSON.stringify([lesson,pages]);
-  if(draft?.key!==key)draft={key,scripts:classroomScript(lesson,pages),plans:pages.map(()=>({kind:"auto"}))};
+  const key=JSON.stringify([cloud.user?.id,lesson,pages]);
+  if(draft?.key!==key)draft={key,chosen:{},scripts:classroomScript(lesson,pages),plans:pages.map(()=>({kind:"auto"}))};
   const scripts=draft.scripts;
   let index=0,url,job;
   const dialog=document.createElement('dialog');dialog.className='vc';dialog.setAttribute('aria-label','虚拟课堂');
@@ -39,6 +39,7 @@ export function createClassroom(snapshot,paint){
    <div><label for="vcText" id="vcTitle"></label><textarea id="vcText" maxlength="800"></textarea>
    <div class="vc-row"><button class="btn" id="vcAi">AI 设计本页</button>
    <label>语速 <select id="vcSpeed"><option value=".85">舒缓</option><option value="1" selected>自然</option><option value="1.15">稍快</option></select></label></div></div></div>
+   <div id="vcKling"></div>
    <button class="btn" id="vcAiAll">AI 设计整课动画与讲稿</button> <small>AI 编写会使用已绑定的模型额度</small><p>普通话配音 · 同步字幕 · 1080p MP4 · 问句自动停顿<br>动画为示意演示，未匹配的内容会用角色对话呈现。公式、外语建议改成中文读音。<br>本机合成不扣额度，首次约需下载 65 MB。建议使用电脑 Chrome 或 Edge，整课可能需数分钟，请保持页面打开。</p>
    <div class="vc-row"><button class="btn" id="vcOne">试制本页</button><button class="btn primary" id="vcAll">生成整课视频</button></div></fieldset>
    <div id="vcBusy" hidden><progress></progress> <button id="vcStop" class="btn">取消</button></div>
@@ -49,6 +50,7 @@ export function createClassroom(snapshot,paint){
   const status=$('vcStatus'),input=$('vcText'),busy=$('vcBusy'),result=$('vcResult');
   const mode=$('vcMode'),canvas=$('vcFilm'),kind=$('vcKind'),play=$('vcPlay'),wrap=$('vcKindWrap');
   const seek=$('vcSeek');
+  const kling=klingPanel($('vcKling'),{key:JSON.stringify([lesson.title,lesson.phases]),title:lesson.title,scripts,chosen:draft.chosen});
   const context=canvas.getContext('2d'),plans=draft.plans;
   let film,raf,start=0,paused=false,pausedAt=0,plan=[],lastFrame=0;
   const entry=(text,i)=>({text,index:i,title:pages[i].title,body:pages[i].body,topic:lesson.title,scene:plans[i]});
@@ -64,6 +66,7 @@ export function createClassroom(snapshot,paint){
   function refresh(){
    cancelAnimationFrame(raf);
    const on=mode.value==='film';
+   $('vcKling').hidden=!on;
    canvas.hidden=wrap.hidden=play.hidden=seek.hidden=!on;$('vcMini').hidden=on;
    $('vcAiAll').textContent=on?'AI 设计整课动画与讲稿':'AI 编写整课讲稿';
    if(!film||!on)return;
@@ -97,7 +100,7 @@ export function createClassroom(snapshot,paint){
    refresh();
   }).catch(()=>{if(dialog.open){mode.value='slides';refresh();status.textContent='动画模块加载失败，请刷新后重试。'}});
   function show(n){
-   index=n;paint($('vcMini'),scenes[n]);
+   index=n;kling.show(n);paint($('vcMini'),scenes[n]);
    $('vcTitle').textContent='讲稿 · '+pages[n].title;
    $('vcPage').textContent=(n+1)+' / '+pages.length;
    $('vcPrev').disabled=!n;$('vcNext').disabled=n===pages.length-1;
@@ -180,7 +183,8 @@ export function createClassroom(snapshot,paint){
    try{
     const {generate}=await import('/vendor/voice/video.js');
     signal.throwIfAborted();
-    const blob=await generate({animated,pages:entries,speed:Number($('vcSpeed').value),signal,raster:n=>rasterSlide(scenes[n],paint,n),
+    if(animated)for(const p of entries)p.clip=kling.clip(p.index);
+    const blob=await generate({animated,pages:entries,loadClip:kling.load,speed:Number($('vcSpeed').value),signal,raster:n=>rasterSlide(scenes[n],paint,n),
      progress:(done,total,n,text)=>{
       bar.max=total;bar.value=done;
       if(animated&&film&&Number.isInteger(n)){
@@ -199,10 +203,14 @@ export function createClassroom(snapshot,paint){
   }
   $('vcStop').onclick=()=>job?.abort();$('vcClose').onclick=()=>dialog.close();
   $('vcOne').onclick=()=>make(true);$('vcAll').onclick=()=>make(false);
-  dialog.onclose=()=>{cancelAnimationFrame(raf);job?.abort();video.pause();if(url)URL.revokeObjectURL(url);dialog.remove()};
+  dialog.onclose=()=>{kling.close();cancelAnimationFrame(raf);job?.abort();video.pause();if(url)URL.revokeObjectURL(url);dialog.remove()};
   dialog.showModal();show(0);
  }
  return ()=>{
+  if(active==='templates'&&location.protocol!=='file:'){
+   const root=document.querySelector('.q-resources h1');
+   if(root){const host=document.createElement('div');root.after(host);klingPanel(host)}
+  }
   if(location.protocol==='file:'||active!=='prep'||!['slides','preview'].includes(prepTab)||!lessonForBrief()||generating)return;
   document.querySelector('.preptabs')?.insertAdjacentHTML('afterend','<div class="vc-entry"><strong>虚拟课堂</strong><span>把教案变成有情境、有演示的动画微课</span><button id="vcOpen" class="btn primary">制作视频</button></div>');
   bindId('vcOpen',open);

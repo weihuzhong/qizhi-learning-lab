@@ -5,10 +5,14 @@ const fail=(error,status=400,code='MODEL_BINDING_REQUIRED')=>{throw Object.assig
 const json=(value,status=200)=>Response.json(value,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
 const credentialPath=id=>'model-credentials/'+id;
 const requireUserId=id=>{if(!/^[a-f0-9]{64}$/.test(id||''))fail('请先登录网站，再绑定自己的DeepSeek API密钥',401,'LOGIN_REQUIRED');return id;};
-export function createUserModel(store,{vaultSecret,model='deepseek-flash',fetcher=fetch}={}){
- function encryptionKey(id){if(!vaultSecret||vaultSecret.length<24)fail('个人密钥保险箱尚未就绪，请联系维护者',503,'VAULT_UNAVAILABLE');return Buffer.from(hkdfSync('sha256',vaultSecret,'qizhi-user-model-v1',requireUserId(id),32));}
+export function createCredentialVault(vaultSecret,scope){
+ function encryptionKey(id){if(!vaultSecret||vaultSecret.length<24)fail('个人密钥保险箱尚未就绪，请联系维护者',503,'VAULT_UNAVAILABLE');return Buffer.from(hkdfSync('sha256',vaultSecret,scope,requireUserId(id),32));}
  function seal(key,id){const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',encryptionKey(id),iv);cipher.setAAD(Buffer.from(id));const data=Buffer.concat([cipher.update(key,'utf8'),cipher.final()]);return {version:1,iv:iv.toString('base64'),data:data.toString('base64'),tag:cipher.getAuthTag().toString('base64')};}
  function unseal(record,id){try{if(record.version!==1)throw Error();const decipher=createDecipheriv('aes-256-gcm',encryptionKey(id),Buffer.from(record.iv,'base64'));decipher.setAAD(Buffer.from(id));decipher.setAuthTag(Buffer.from(record.tag,'base64'));return Buffer.concat([decipher.update(Buffer.from(record.data,'base64')),decipher.final()]).toString('utf8');}catch(e){if(e.code==='VAULT_UNAVAILABLE')throw e;fail('个人密钥无法解密，请重新绑定；不会使用维护者额度',428,'MODEL_REBIND_REQUIRED');}}
+ return {seal,unseal};
+}
+export function createUserModel(store,{vaultSecret,model='deepseek-flash',fetcher=fetch}={}){
+ const {seal,unseal}=createCredentialVault(vaultSecret,'qizhi-user-model-v1');
  async function user(req){const s=await readCloudSession(store,req);if(!s)fail('请先登录网站，再绑定自己的DeepSeek API密钥',401,'LOGIN_REQUIRED');return s.user;}
  async function forUser(id){requireUserId(id);const record=await store.get(credentialPath(id),{type:'json'});if(!record)fail('请先在账号页绑定自己的DeepSeek API密钥；不会使用维护者额度',428);return {LLM_API_KEY:unseal(record.sealed,id),LLM_BASE_URL:'https://api.deepseek.com',LLM_MODEL:model,USER_AUTHENTICATED:true};}
  async function forRequest(req){const u=await user(req);return {userId:u.id,env:await forUser(u.id)};}

@@ -1,6 +1,15 @@
 import {landingStyle} from './landing-style.js';
 export const visual=`<link rel="stylesheet" href="/vendor/serif/index.css"><style>
 ${landingStyle}
+.kl{border:1px solid #c5dbd0;border-radius:14px;background:#f4f8f2;margin:14px 0;padding:12px 16px;color:#18493d}
+.kl summary{cursor:pointer;font-size:16px;font-weight:650}
+.kl small{font-size:12px;margin-left:12px;color:#52675d}
+.kl p,.kl [data-k=items],.kl [data-k=account],#vcKling [data-k=used]{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.kl .vc-row{margin:10px 0;gap:8px}.kl [data-k=items]>.vc-row{border-top:1px solid #d2e1d6;padding-top:9px}
+.kl .vc-row span{flex:1;min-width:150px}.kl input,.kl select{max-width:100%;width:auto;min-width:0;padding:8px;border-radius:8px;border:1px solid #ccdbd2;background:white}
+.kl input[type=number]{width:74px}.kl input[type=password]{width:165px;flex:1 1 155px}
+.kl [hidden]{display:none!important}.kl video{display:block;width:100%;max-height:45vh;margin:10px 0}.kl[aria-busy=true] button{opacity:.6;pointer-events:none}
+.vc .kl textarea{font-size:15px;min-height:128px}.kl a{text-decoration:underline}
 .vc-entry,.vc-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
 .vc-entry{background:#edf3ea;border:1px solid #d7e4d9;color:#194e43;padding:12px 18px;border-radius:14px;margin:14px 0}
 .vc-entry span{flex:1;font-size:14px}

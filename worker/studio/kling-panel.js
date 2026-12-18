@@ -1,0 +1,172 @@
+export function klingPanel(host,course){
+ const owner=cloud.user?.id;
+ host.innerHTML=`<details class="kl"><summary>${course?'可灵视频 · 为当前页添加实景或绘本镜头':'我的可灵镜头库'}<small>个人 API · 可选付费</small></summary>
+ <div class="kl-body">
+ <p>本机动画免费。可灵按镜头单独计费，使用开放平台密钥，与 DeepSeek 额度分开。</p>
+ <div data-k="account"></div>
+ <div data-k="bindBox" hidden>
+ <div class="vc-row"><select aria-label="可灵服务区" data-k="region"><option value="cn">中国内地</option><option value="global">国际区</option></select>
+ <input data-k="ak" placeholder="Access Key" aria-label="Access Key" type="password" autocomplete="off">
+ <input data-k="sk" placeholder="Secret Key" aria-label="Secret Key" type="password" autocomplete="new-password">
+ <button type="button" class="btn" data-k="bind">验证并绑定</button></div>
+ <p>通过只读任务列表验证，密钥加密保存在当前账号。<a href="https://klingai.com/dev" target="_blank" rel="noopener noreferrer">前往可灵开放平台 ↗</a></p></div>
+ <div data-k="editor" hidden>
+ <div class="vc-row"><strong data-k="title"></strong><select aria-label="镜头风格" data-k="style"><option>温暖的儿童绘本动画</option><option>自然纪录片</option><option>立体卡通动画</option><option>水彩手绘动画</option></select>
+ <button type="button" data-k="reset" class="btn">按讲稿重填</button></div>
+ <textarea aria-label="发送给可灵的画面描述" data-k="prompt" maxlength="1200"></textarea>
+ <p>仅将上方画面描述发给可灵。请删去师生个人信息，避免让模型生成公式、文字或精确实验数据。</p>
+ <div class="vc-row"><label>本课镜头上限 <input type="number" min="1" max="100" step="1" data-k="limit" value="3"></label>
+ <button type="button" class="btn primary" data-k="create">核对费用并提交本页</button></div>
+ <p data-k="cost"></p></div>
+ <div class="vc-row"><strong>个人镜头库</strong><button type="button" data-k="list" class="btn">刷新列表</button></div>
+ <p data-k="note" role="status"></p>
+ <div data-k="items"></div>
+ <div data-k="watch" hidden><video controls playsinline></video><a class="btn" download>下载原片</a></div>
+ <p>打开面板时自动查询排队任务。关闭后可灵会继续处理，请及时回来查询并保存到个人镜头库。删除或解绑不会退款。</p>
+ </div></details><div data-k="used" hidden></div>`;
+ const el=k=>host.querySelector('[data-k="'+k+'"]'),panel=host.querySelector('details');
+ const watch=el('watch'),preview=watch.querySelector('video'),download=watch.querySelector('a');
+ const note=el('note'),prompts=[],chosen=course?.chosen||{};
+ let items=[],state={},page=0,lesson='',busy=false,objectURL,timer,initialized=false;
+ const valid=()=>host.isConnected&&owner===cloud.user?.id;
+ const current=()=>items.filter(x=>x.lesson===lesson);
+ const count=()=>current().filter(x=>x.state!=='failed').length;
+ const price=()=>'$'+(state.price/100).toFixed(2);
+ async function apiCall(op,data={},signal){
+  if(!owner||!valid())throw Error('请先登录启知未来，再打开镜头库。');
+  const response=await fetch('/api/cloud/kling/'+op,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({owner,...data}),signal});
+  if(!valid())throw Error('账号已变化，请重新打开。');
+  if(op==='file'&&response.ok)return response.blob();
+  const json=await response.json().catch(()=>null);
+  if(!response.ok||!json)throw Error(json?.error||'网络异常，请刷新任务列表。');
+  return json;
+ }
+ function stopVideo(){
+  if(objectURL){preview.pause();preview.removeAttribute('src');preview.load();download.removeAttribute('href');URL.revokeObjectURL(objectURL);objectURL=null}
+  watch.hidden=true;
+ }
+ function button(parent,text,fn){
+  const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=text;b.onclick=()=>run(fn);parent.append(b);
+ }
+ function schedule(){
+  clearTimeout(timer);
+  if(valid()&&panel.open&&state.bound&&items.some(j=>j.state==='pending')){
+   timer=setTimeout(()=>run(async()=>{
+    const jobs=items.filter(j=>j.state==='pending');
+    if(jobs.length){const job=jobs[0];items.splice(items.indexOf(job),1);items.push(job);await poll(job)}
+   }),15000);
+  }
+ }
+ async function run(fn){
+  if(busy||!valid())return;
+  busy=true;note.textContent='正在处理…';clearTimeout(timer);
+  panel.setAttribute('aria-busy','true');
+  try{await fn();if(note.textContent==='正在处理…')note.textContent=''}
+  catch(e){note.textContent=e.message}
+  finally{busy=false;panel.removeAttribute('aria-busy');schedule()}
+ }
+ function costs(){
+  if(!state.price)return;
+  const limit=Number(el('limit').value);
+  el('cost').textContent='可灵 2.6 标准版 · 5 秒无声 · 16:9。国际区参考价 '+price()+' / 条。本课已记录 '+count()+' 条，按数量上限估算 $'+(limit*state.price/100).toFixed(2)+'。上限按库内待处理和已保存的本课镜头计数，删除会释放名额。实际扣费以可灵套餐为准。';
+ }
+ function update(){
+  el('title').textContent='第 '+(page+1)+' 页画面描述';
+  el('prompt').value=prompts[page]??'';
+  const used=Object.keys(chosen);
+  el('used').hidden=!used.length;
+  el('used').textContent='已选可灵镜头用于第 '+used.map(n=>+n+1).join('、')+' 页，每页前 5 秒内播放，随后接本机动画。短讲稿会截短镜头，仅动画微课模式生效。';
+  costs();
+  const list=el('items');list.replaceChildren();
+  if(!items.length)list.textContent='暂无镜头';
+  const ordered=course?[...current(),...items.filter(x=>x.lesson!==lesson)]:items;
+  for(const job of ordered){
+   const row=document.createElement('div');row.className='vc-row';
+   const label=document.createElement('span');label.textContent=job.title+' · 第 '+(job.page+1)+' 页 · '+new Date(job.created).toLocaleString('zh-CN')+' · '+({pending:'等待结果',saved:'已保存',failed:'失败'})[job.state];
+   row.append(label);
+   if(job.state==='pending'){
+    const task=document.createElement('small');task.textContent='查询编号 '+(job.providerId||job.id);row.append(task);
+    button(row,'查询并保存',()=>poll(job));
+   }
+   if(job.state==='saved'){
+    button(row,'预览',async()=>{
+     const blob=await apiCall('file',{id:job.id});stopVideo();
+     objectURL=URL.createObjectURL(blob);preview.src=download.href=objectURL;
+     download.download=job.title+'-镜头'+(job.page+1)+'.mp4';watch.hidden=false;watch.scrollIntoView({block:'nearest'});
+    });
+    if(course)button(row,chosen[page]===job.id?'取消选用':'用于当前页',()=>{
+     if(chosen[page]===job.id)delete chosen[page];else chosen[page]=job.id;
+     update();
+    });
+   }
+   if(job.state!=='pending')button(row,'删除',async()=>{
+    if(!confirm('永久删除此镜头记录和已保存的原片？'))return;
+    await apiCall('remove',{id:job.id});stopVideo();
+    for(const n in chosen)if(chosen[n]===job.id)delete chosen[n];
+    await listJobs();
+   });
+   list.append(row);
+  }
+ }
+ async function listJobs(){
+  state=await apiCall('list');items=state.items;
+  const account=el('account');account.replaceChildren();
+  el('bindBox').hidden=state.bound;
+  el('editor').hidden=!course||!state.bound;
+  if(state.bound){
+   account.textContent='可灵已绑定 · '+(state.region==='cn'?'中国内地':'国际区')+'　';
+   button(account,'解除绑定',async()=>{
+    if(confirm('解除可灵密钥绑定？已提交的任务会继续处理，重新绑定原账号后可查询。')){await apiCall('unbind');await listJobs()}
+   });
+  }
+  initialized=true;update();
+ }
+ async function poll(job){
+  const result=await apiCall('poll',{id:job.id});
+  items=items.filter(j=>j.id!==job.id);items.push(result);update();
+  note.textContent=result.state==='saved'?'已保存到个人镜头库。请预览后选择使用。':result.state==='failed'?'任务失败，请在可灵控制台核对。':'可灵正在处理，稍后自动查询。';
+ }
+ el('list').onclick=()=>run(listJobs);
+ el('bind').onclick=()=>run(async()=>{
+  const ak=el('ak').value.trim(),sk=el('sk').value.trim();
+  el('ak').value=el('sk').value='';
+  await apiCall('bind',{ak,sk,region:el('region').value});await listJobs();
+ });
+ function populate(){
+  if(!course)return;
+  prompts[page]=[el('style').value+'。面向学生的原创科普短片，单个连贯镜头，主体清晰，动作自然。','课题《'+course.title+'》',course.scripts[page],'仅用画面展示，避免文字、标志、字幕和真人肖像。'].join('\n').slice(0,1200);
+  el('prompt').value=prompts[page];
+ }
+ el('reset').onclick=populate;el('style').onchange=populate;
+ el('limit').oninput=costs;
+ el('prompt').oninput=()=>{prompts[page]=el('prompt').value};
+ el('create').onclick=()=>run(async()=>{
+  const prompt=el('prompt').value.trim(),limit=Number(el('limit').value);
+  if(!prompt||!el('limit').checkValidity()||!limit)throw Error('请填写镜头说明和 1 到 100 的数量上限。');
+  if(current().some(j=>j.page===page&&j.state==='pending'))throw Error('本页已有任务，请先查询结果。');
+  if(count()>=limit)throw Error('已达到本课镜头数量上限。');
+  if(!confirm('将本页画面描述提交至个人可灵账户，生成一个 5 秒无声镜头。国际区参考价 '+price()+'，实际按可灵套餐扣费，提交后不能撤销。确认付费生成第 '+(page+1)+' 页镜头？'))return;
+  try{
+   await apiCall('create',{prompt,lesson,title:course.title.slice(0,120),page,version:state.version,limit,id:crypto.randomUUID(),price:state.price,confirm:'kling-v2-6:std:5:off'});
+   note.textContent='已提交，等待可灵处理。';
+  }finally{await listJobs()}
+ });
+ panel.ontoggle=()=>{
+  if(!panel.open){el('ak').value=el('sk').value='';stopVideo();clearTimeout(timer);return}
+  if(!owner){note.textContent='请先登录启知未来，再使用个人可灵镜头。';el('list').hidden=true;return}
+  run(async()=>{
+   if(course){
+    const data=new TextEncoder().encode(course.key);
+    lesson=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(prompts[page]==null)populate();
+   }
+   await listJobs();
+  });
+ };
+ return {
+  show(n){page=n;if(initialized&&prompts[n]==null)populate();update()},
+  clip:n=>chosen[n],
+  load:(id,signal)=>apiCall('file',{id},signal),
+  close(){stopVideo();clearTimeout(timer)}
+ };
+}
