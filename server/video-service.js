@@ -8,7 +8,13 @@ const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const json=data=>Response.json(data,{headers:{'cache-control':'private, no-store'}});
 const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
-const prices={cn:21,global:21,replicate:35}; // USD cents, public international reference only, not metered billing
+// Replicate text-to-video list prices in USD cents per second. Server validates every quote.
+const presets=[
+ {id:'standard',model:'seedance-2.0',resolution:'720p',rate:18},
+ {id:'hd',model:'seedance-2.0',resolution:'1080p',rate:45},
+ {id:'fast',model:'seedance-2.0-fast',resolution:'720p',rate:15},
+ {id:'preview',model:'seedance-2.0-fast',resolution:'480p',rate:7}
+];
 const part=3000000,maxFile=32*1024*1024;
 
 function token({ak,sk}){
@@ -16,12 +22,13 @@ function token({ak,sk}){
  const data=encode({alg:'HS256',typ:'JWT'})+'.'+encode({iss:ak,exp:now+600,nbf:now-5});
  return data+'.'+createHmac('sha256',sk).update(data).digest('base64url');
 }
-async function request(fetcher,credentials,suffix,payload){
+// Read-only support for unfinished legacy tasks.
+async function request(fetcher,credentials,suffix){
  let response,data;
  try{
   response=await fetcher(hosts[credentials.region]+endpoint+suffix,{
-   method:payload?'POST':'GET',headers:{authorization:'Bearer '+token(credentials),'content-type':'application/json'},
-   body:payload?JSON.stringify(payload):undefined,redirect:'error',signal:AbortSignal.timeout(20000)
+   method:'GET',headers:{authorization:'Bearer '+token(credentials),'content-type':'application/json'},
+   redirect:'error',signal:AbortSignal.timeout(20000)
   });
   data=await response.json();
  }catch{fail('可灵暂时未响应，请稍后查询任务。',502)}
@@ -60,22 +67,24 @@ async function media(fetcher,link,viaReplicate){
  const chunks=[];let size=0;
  for await(const value of res.body){
   size+=value.byteLength;
-  if(size>maxFile)fail('镜头超过 32 MB，请在可灵控制台下载。',413);
+  if(size>maxFile)fail('镜头超过 32 MB，请在对应服务商控制台下载。',413);
   chunks.push(value);
  }
  const buf=Buffer.concat(chunks);
  if(buf.toString('ascii',4,8)!=='ftyp')fail('镜头不是有效的 MP4，请重新查询。',502);
  return buf;
 }
-export function createKling(store,{vaultSecret,fetcher=fetch}){
+export function createVideoService(store,{vaultSecret,fetcher=fetch}){
  const vault=createCredentialVault(vaultSecret,'qizhi-kling-v1');
  return async req=>{
-  const url=new URL(req.url),op=url.pathname.slice('/api/cloud/kling/'.length);
+  const url=new URL(req.url),op=url.pathname.split('/').at(-1);
   if(req.method!=='POST'||req.headers.get('origin')!==url.origin)fail('来源不匹配',403);
   const user=(await readCloudSession(store,req))?.user;
   if(!user)fail('请先登录启知未来。',401);
   const id=user.id,body=await req.json().catch(()=>null);
   if(!body||body.owner!==id)fail('账号已变化，请重新打开虚拟课堂。',403);
+  // Preserve the existing Replicate token and personal clips without re-encrypting them.
+  if(url.pathname.startsWith('/api/cloud/kling/')&&['create','bind'].includes(op))fail('视频模型已升级为 Seedance，请刷新页面重新核对费用。',409);
   const key='kling-credentials/'+id,log='kling-jobs/'+id;
   const get=k=>store.get(k,{type:'json'});
   const files=(uuid,i)=>'team-originals/personal-clips/'+id+'/'+uuid+'/'+i;
@@ -91,43 +100,32 @@ export function createKling(store,{vaultSecret,fetcher=fetch}){
   }
   const find=jobs=>jobs.find(x=>x.id===body.id)||fail('找不到该镜头。',404);
   const patch=updates=>change(jobs=>Object.assign(find(jobs),updates));
-  if(op==='unbind'){await store.delete(key);return json({bound:false})}
+  if(op==='unbind'){
+   const account=await get(key);
+   if(account&&account.region!=='replicate'&&(await get(log)||[]).some(j=>j.state==='pending'&&j.account===account.fingerprint))fail('请先保存原账号正在处理的镜头。',409);
+   await store.delete(key);return json({bound:false});
+  }
   if(op==='bind'){
    const rate='rate/kling-bind/'+id+'/'+Math.floor(Date.now()/600000);
    const previous=await store.getWithMetadata(rate,{type:'json'});
    const count=(previous?.data.count||0)+1;
    if(count>12)fail('绑定操作频繁，请稍后再试。',429);
    if(!(await store.setJSON(rate,{count},previous?{onlyIfMatch:previous.etag}:{onlyIfNew:true})).modified)fail('已有绑定操作，请稍后重试。',409);
-   const {region}=body;
-   let sealed,fingerprint;
-   if(region==='replicate'){
-    const apiKey=body.apiKey;
-    if(typeof apiKey!=='string'||!/^r8_[A-Za-z0-9_-]{15,200}$/.test(apiKey))fail('请粘贴以 r8_ 开头的 Replicate API Key。');
-    sealed=vault.seal(JSON.stringify({apiKey,region}),id);
-    const profile=await replicate(fetcher,apiKey,'account');
-    if(!profile.username||typeof profile.username!=='string')fail('无法核验 Replicate 账号。',502);
-    fingerprint=sha(region+':'+profile.username);
-   }else{
-    let {ak,sk}=body;
-    if(typeof body.apiKey==='string'){
-     const text=body.apiKey.replace(/(?:access|secret)[ _-]*key\s*[:：=]\s*/gi,'').trim();
-     const pair=text.split(/[\s:：,，;；]+/);
-     if(pair.length!==2)fail('可灵直连需要完整凭证，请复制两项密钥。单个 r8_ 密钥请选择 Replicate。');
-     [ak,sk]=pair;
-    }
-    if(typeof region!=='string'||!Object.hasOwn(hosts,region)||![ak,sk].every(s=>typeof s==='string'&&/^[!-~]{8,256}$/.test(s)&&!s.startsWith('r8_')))fail('请填写可灵开放平台完整凭证。');
-    const creds={ak,sk,region};
-    sealed=vault.seal(JSON.stringify(creds),id);
-    await request(fetcher,creds,'?pageNum=1&pageSize=1');
-    fingerprint=sha(region+':'+ak);
-   }
+   const region='replicate',apiKey=body.apiKey;
+   if(typeof apiKey!=='string'||!/^r8_[A-Za-z0-9_-]{15,200}$/.test(apiKey))fail('请粘贴以 r8_ 开头的 Replicate API Key。');
+   const sealed=vault.seal(JSON.stringify({apiKey,region}),id);
+   const profile=await replicate(fetcher,apiKey,'account');
+   if(!profile.username||typeof profile.username!=='string')fail('无法核验 Replicate 账号。',502);
+   const fingerprint=sha(region+':'+profile.username);
+   const old=await get(key);
+   if(old&&old.fingerprint!==fingerprint&&(await get(log)||[]).some(j=>j.state==='pending'&&j.account===old.fingerprint))fail('请先查询并保存原账号的待处理任务，再切换账号。',409);
    const version=randomUUID();
    await store.setJSON(key,{sealed,region,version,fingerprint});
    return json({bound:true,region,version});
   }
   const account=await get(key);
-  const viaReplicate=account?.region==='replicate',price=prices[account?.region]||21;
-  if(op==='list')return json({bound:!!account,region:account?.region,version:account?.version,items:await get(log)||[],price});
+  const viaReplicate=account?.region==='replicate';
+  if(op==='list')return json({bound:!!account,region:account?.region,version:account?.version,items:await get(log)||[],presets});
   if(op==='file'||op==='remove'){
    const job=find(await get(log)||[]);
    if(op==='remove'){
@@ -146,48 +144,45 @@ export function createKling(store,{vaultSecret,fetcher=fetch}){
    if(sha(buf)!==job.hash)fail('镜头校验失败。',503);
    return new Response(buf,{headers:{'content-type':'video/mp4','cache-control':'private, no-store'}});
   }
-  if(!account)fail('请先绑定个人可灵 API 密钥。',428);
+  if(!account)fail('请先绑定个人 Replicate API Key。',428);
   let credentials;
   try{credentials=JSON.parse(vault.unseal(account.sealed,id))}
-  catch{fail('可灵密钥暂时不可用，请重新绑定。',428)}
+  catch{fail('视频密钥暂时不可用，请重新绑定。',428)}
   if(op==='create'){
-   const {prompt,page,lesson,title,limit,version}=body;
-   if(version!==account.version||body.confirm!==(viaReplicate?'replicate:kling-v2.6:5:off':'kling-v2-6:std:5:off')||body.price!==price)fail('请重新核对账号与费用。',409);
-   if(typeof prompt!=='string'||!prompt.trim()||prompt.length>1200||typeof title!=='string'||title.length>120||
+   const {prompt,page,lesson,title,limit,version,duration}=body;
+   const preset=presets.find(p=>p.id===body.preset);
+   if(!viaReplicate||!preset||![5,10,15].includes(duration)||version!==account.version||
+      body.confirm!==['replicate',preset.model,preset.resolution,duration,'off'].join(':')||
+      body.price!==preset.rate*duration)fail('请重新核对 Seedance 型号、时长和费用。',409);
+   if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000||typeof title!=='string'||title.length>120||
     typeof lesson!=='string'||typeof body.id!=='string'||!/^[a-f0-9]{64}$/.test(lesson)||!/^[a-f0-9-]{36}$/.test(body.id)||!Number.isInteger(page)||page<0||page>199||
     !Number.isInteger(limit)||limit<1||limit>100)fail('请检查镜头说明和数量上限。');
    // Reserve before dispatch. Never replay a paid POST, even on timeout.
-   const job=await change(items=>{
+   await change(items=>{
     if(items.some(j=>j.id===body.id))fail('此请求已记录，请刷新任务列表。',409);
     if(items.length>=100)fail('镜头库已满，请清理不再需要的镜头。');
     const active=items.filter(j=>j.lesson===lesson&&j.state!=='failed');
     if(active.some(j=>j.page===page&&j.state!=='saved'))fail('本页已有任务，请先查询结果。',409);
     if(active.length>=limit)fail('已达到本课设置的镜头上限。',409);
-    const record={id:body.id,region:account.region,lesson,page,title,created:Date.now(),state:'pending',account:account.fingerprint};
+    const record={id:body.id,model:preset.model,resolution:preset.resolution,duration,price:body.price,region:account.region,lesson,page,title,created:Date.now(),state:'pending',account:account.fingerprint};
     items.unshift(record);return record;
    });
-   let data;
+   let prediction;
    try{
-    if(viaReplicate){
-     const prediction=await replicate(fetcher,credentials.apiKey,'models/kwaivgi/kling-v2.6/predictions',
-      {prompt,duration:5,aspect_ratio:'16:9',generate_audio:false});
-     if(!/^[a-zA-Z0-9_-]{5,128}$/.test(prediction.id||''))fail('未取得 Replicate 任务编号。',502);
-     data={task_id:prediction.id};
-    }else data=await request(fetcher,credentials,'',{model_name:'kling-v2-6',mode:'std',sound:'off',duration:'5',aspect_ratio:'16:9',prompt,external_task_id:job.id});
+    prediction=await replicate(fetcher,credentials.apiKey,'models/bytedance/'+preset.model+'/predictions',
+     {prompt,duration,resolution:preset.resolution,aspect_ratio:'16:9',generate_audio:false});
+    if(!/^[a-zA-Z0-9_-]{5,128}$/.test(prediction.id||''))fail('未取得 Replicate 任务编号。',502);
    }catch(e){
-    if(e.status===400)await patch({state:'failed'});
-    else if(viaReplicate){
-     await patch({state:'unknown'});
-     fail('提交结果未知，请到 Replicate 控制台核对，勿重复付费。',502);
-    }else fail('提交结果未知，请只查询原任务，避免重复扣费。',502);
-    throw e;
+    if(e.status===400){await patch({state:'failed'});throw e}
+    await patch({state:'unknown'});
+    fail('提交结果未知，请到 Replicate 控制台核对，勿重复付费。',502);
    }
-   return json(await patch({providerId:String(data?.task_id||job.id)}));
+   return json(await patch({providerId:prediction.id}));
   }
   if(op!=='poll')fail('无此操作。',404);
   const job=find(await get(log)||[]);
   if(['saved','failed'].includes(job.state))return json(job);
-  if(job.account!==account.fingerprint)fail('请绑定提交该任务时的可灵账号。',409);
+  if(job.account!==account.fingerprint)fail('请使用提交该任务时的视频账号。',409);
   let data;
   if(viaReplicate){
    if(!job.providerId)fail('暂无任务编号，请在 Replicate 控制台核对，勿重复付费。',409);

@@ -1,4 +1,4 @@
-import {klingPanel} from './kling-panel.js';
+import {seedancePanel} from './seedance-panel.js';
 import * as classroom from './virtual-classroom.js';
 import * as fidelity from './template-fidelity.js';
 import * as templateLayout from './template-layout.js';
@@ -13,4 +13,4 @@ import {installStudio} from './workspace.js';
 import {installPacks} from './pack.js';
 import {installDeck,lessonPages} from './deck.js';
 import * as teaching from './pedagogy.js';
-export const competition='\n'+[landingIcon,klingPanel,...Object.values(classroom),...Object.values(fidelity),...Object.values(templateLayout),...Object.values(conversion),...Object.values(canva),...Object.values(scenes),projectionFault,parseStory,...Object.values(teaching),lessonPages,trialSummary,trialPanel,installDeck,installPacks,installHome,installStudio].map(f=>f.toString()).join('\n')+'\ninstallHome();installStudio(installPacks(installDeck()));\n';
+export const competition='\n'+[landingIcon,seedancePanel,...Object.values(classroom),...Object.values(fidelity),...Object.values(templateLayout),...Object.values(conversion),...Object.values(canva),...Object.values(scenes),projectionFault,parseStory,...Object.values(teaching),lessonPages,trialSummary,trialPanel,installDeck,installPacks,installHome,installStudio].map(f=>f.toString()).join('\n')+'\ninstallHome();installStudio(installPacks(installDeck()));\n';

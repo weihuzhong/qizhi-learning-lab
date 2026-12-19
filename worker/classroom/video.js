@@ -37,7 +37,7 @@ async function intro(blob){
   let next=await stream.next(),held;
   return {
    async render(ctx,t,line){
-    if(t>=5)return false;
+    if(t>=15)return false;
     while(!next.done&&next.value.timestamp<=t){
      held=next.value;next=await stream.next();
     }
