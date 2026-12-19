@@ -58,7 +58,7 @@ export function installHome(){
  const questions=[
   ['第一次备课从哪里开始？','输入课题，点“开始备课”。年级、学科和课时可以稍后补充。确认教案后，点“制作 PPT”。'],
   ['哪些功能可以免登录使用？','在本机起草教案、编辑课件和导出教学包都不用登录。使用个人 DeepSeek 额度时，需要登录并绑定密钥。'],
-  ['教室没有网络怎么办？','课前下载并解压离线版，用 Chrome 或 Edge 打开其中的 HTML 文件。请提前完成需要联网的 AI 生成和云端同步。'],
+  ['教室没有网络怎么办？','有教案时点“下载离线课堂”，用浏览器打开 HTML 就能投屏和记录。要离线备课，可下载并解压离线版。请提前完成需要联网的 AI 生成和云端同步。'],
   ['如何检查教学内容？','打开“课前检查”，查看时间、资源和评价提醒。部分小学科学课题附有课标线索，请结合教材和真实学情核对。'],
   ['导出的 PPT 还能修改吗？','可以。文字和图形可以在 PowerPoint 里继续编辑，讲解提示保存在演讲者备注中。上传的照片可以替换。'],
   ['怎样把备好的课交给同伴？','导出课堂教学包，或在团队空间分享教案。交接前请移除学生的姓名、联系方式等个人信息。']
@@ -77,7 +77,7 @@ export function installHome(){
   <div class="q-intro">
    <p class="q-eyebrow title-4">教师与支教团队的 AI 备课助手</p>
    <h1 id="qMainHeading" class="heading-1"><span>从课题到教案，</span><span>再到可编辑的 PPT</span></h1>
-   <p class="q-lead title-2">按学生基础和教室条件编写教案。<br>逐页调整课件，连同学习单一起导出。</p>
+   <p class="q-lead title-2">按学生基础和教室条件编写教案。<br>带上可编辑课件和学习单，断网也能上课。</p>
    <ul class="q-outputs title-4" aria-label="可导出的教学材料">
     <li>${landingIcon('file-doc')}Word 教案</li><li>${landingIcon('file-ppt')}PPT 课件</li><li>${landingIcon('file-text')}学生学习单</li>
    </ul>
@@ -102,7 +102,7 @@ export function installHome(){
  <section class="q-story" aria-labelledby="qOfflineTitle">
   <div class="q-wrap">
    <h2 id="qOfflineTitle" class="heading-2"><span>课前</span><span>备好</span><span>教学包，</span><br><span>断网</span><span>也能</span><span>上课。</span></h2>
-   <p class="body-3">离线版支持本机编辑、放映和导出。<br>把教案、课件和学习单一起交给下一位老师。</p>
+   <p class="body-3">备课后下载离线课堂，断网也能投屏、计时和复测。<br>把实际作答情况和下一步建议交给接手的老师。</p>
    <a id="qDownloadOffline" class="button-md" href="/downloads/portable.zip" download="启知未来离线版.zip">${landingIcon('download-simple')}下载离线版</a>
   </div>
  </section>

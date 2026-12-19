@@ -9,9 +9,10 @@ export function classroomScript(lesson,pages){
   }
   const phase=lesson.phases?.find(x=>x.name===title);
   const explanation=phase?.teacher?.match(/[“「]([^”」]{4,90}[。！？])[”」]/)?.[1];
-  if(explanation&&!text.includes(explanation))lines.unshift(explanation);
+  const check=['explain','area43','area54','cycle','vibrate'].includes(pages[i].art);
+  if(explanation&&!check&&!text.includes(explanation))lines.unshift(explanation);
   if(/[？?]$/.test(title)&&!text.includes(title))lines.unshift(title);
-  if(notes&&pages[i].art&&notes.includes('观察依据　')){
+  if(!check&&notes&&pages[i].art&&notes.includes('观察依据　')){
    const facts=notes.split('\n')[1]?.split(/(?<=[。！？])/).filter(x=>/表示|记录|等于|相等|越多|大于|不能只看|可能排开|没有平均分/.test(x)&&!/^请|学生|示范|追问/.test(x))||[];
    for(const fact of facts)if(!text.includes(fact))lines.push(fact);
   }

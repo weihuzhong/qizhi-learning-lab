@@ -60,7 +60,7 @@ export function classroomScene(page,index,total,theme,photo){
  const [,ink,paper,pop,wash,font,style]=theme;
  const dark=page.layout==='提问',bg=dark?ink:paper,fg=dark?paper:ink;
  const night=ink==='DFEEFF',light=dark===night;
- const accent=light?(ink==='123F36'?'19755D':fg):pop;
+ const accent=style==='journal'?ink:light?(ink==='123F36'?'19755D':fg):pop;
  const panel=dark?(night?'F6FDFF':'FFFFFF'):wash;
  const nodes=[];
  const rect=(x,y,w,h,c)=>nodes.push({x,y,w,h,c});
@@ -70,13 +70,58 @@ export function classroomScene(page,index,total,theme,photo){
  };
  const txt=(value,x,y,w,h,size,bold=false,c=fg)=>{
   const lines=value.split('\n');
+  // Prevent a one-character second line on the cover; keep short titles unbroken.
+  if(page.layout==='封面'&&value===page.title&&lines.length===1&&value.length<=14){
+   size=Math.min(size,Math.floor(w/(Math.max(1,value.length)*1.045)));
+  }
   while(size>24&&lines.reduce((n,s)=>n+Math.max(1,Math.ceil(s.length*size*1.04/w)),0)*size*1.34>h)size--;
   nodes.push({value,x,y,w,h,size,bold,c});
  };
  const {title,body,layout}=page,art=page.art;
  const num=i=>String(i).padStart(2,'0');
- const label=({passage:'原创短文',water:'观察记录',clay:'观察',quarter:'读图',half:'比较',equal:'验证',third:'核对',unequal:'观察'})[art]||({封面:'课堂导入',提问:'想一想',步骤:'动手试试',对照:'比一比',要点:'读一读',推理图:'找联系',记录表:'记一记'})[layout];
+ const label=({explain:'核对思路',area43:'看图验证',area54:'看图验证',vibrate:'放慢观察',cycle:'梳理过程',passage:'原创短文',water:'观察记录',clay:'观察',quarter:'读图',half:'比较',equal:'验证',third:'核对',unequal:'观察'})[art]||({封面:'课堂导入',提问:'想一想',步骤:'动手试试',对照:'比一比',要点:'读一读',推理图:'找联系',记录表:'记一记'})[layout];
  const circle=(x,y,d,c)=>nodes.push({x,y,w:d,h:d,c,circle:true});
+ if(style==='journal'&&!photo&&layout==='封面'){
+  rect(0,0,1280,720,paper);
+  rect(84,85,66,7,pop);txt('课 堂 笔 记',173,65,470,50,26,true,ink);
+  rect(85,145,1110,2,ink);
+  txt(title,78,211,1123,240,104,true,ink);
+  txt(body,86,476,1030,82,34,false,ink);
+  rect(85,610,1110,2,ink);
+  for(let i=0;i<56;i++)rect(85+i*20,611,2,i%5?13:28,ink);
+  circle(1130,51,66,pop);rect(1109,82,108,4,ink);
+  return {nodes,font,bg};
+ }
+ if(style==='journal'&&!photo&&layout==='提问'&&body.includes('\n')){
+  const [q,...rest]=body.split('\n');
+  txt(num(index+1)+'   /   '+num(total),1038,65,166,48,25,true,paper);
+  circle(79,69,21,pop);txt(title,124,55,853,79,34,true,paper);
+  rect(80,145,1116,2,'719083');
+  const fitLine=(value,width,cap)=>Math.min(cap,Math.floor(width/(Math.max(1,value.length)*1.06)));
+  function phrase(value){
+   if(value.length<=20)return value;
+   const points=Array.from(value.matchAll(/[，。？、：！]/g),m=>m.index+1)
+    .filter(i=>i>=value.length*.3&&i<=value.length*.7).sort((a,b)=>Math.abs(a-value.length/2)-Math.abs(b-value.length/2));
+   return points.length?value.slice(0,points[0])+'\n'+value.slice(points[0]):value;
+  }
+  txt(phrase(q),79,204,1104,224,q.length<=20?fitLine(q,1104,68):62,true,paper);
+  rect(80,485,8,126,pop);txt(rest.join('\n'),121,477,1054,184,rest.length===1&&rest[0].length<33?fitLine(rest[0],1054,37):37,false,'F0EEDC');
+  return {nodes,font,bg};
+ }
+ if(style==='journal'&&!photo&&art==='explain'){
+  rect(84,77,38,7,pop);txt('核 对 思 路',145,56,460,50,26,true,ink);
+  txt(num(index+1)+'   /   '+num(total),1038,57,170,48,25,true,ink);
+  rect(84,141,1112,2,ink);
+  txt(title,80,186,1116,115,55,true,ink);
+  const cut=body.match(/^(.{5,21}?。)(.{8,})$/);
+  if(cut&&cut[1].endsWith('。')){
+   rect(80,326,507,245,wash);txt(cut[1],110,364,452,184,43,true,ink);
+   txt(cut[2],655,336,535,272,40,false,ink);
+  }else{
+   rect(82,314,1112,279,wash);rect(82,314,10,279,pop);txt(body,128,350,1026,230,body.length<29?Math.min(45,Math.floor(965/Math.max(body.length,1))):45,true,ink);
+  }
+  return {nodes,font,bg};
+ }
  if(style&&layout==='封面'&&!photo){
   if(style==='folio'){
    rect(70,68,1140,5,ink);rect(70,629,1140,2,ink);
@@ -151,7 +196,34 @@ export function classroomScene(page,index,total,theme,photo){
   txt(body,80,451,width,202,graphic?34:37);
  }else{
   txt(title,78,111,1128,114,56,true);
-  if(art==='water'){
+  if(art==='area43'||art==='area54'){
+   const cols=art==='area43'?4:5,rows=cols-1,step=cols===4?104:84;
+   const ox=112,oy=270;
+   for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    rect(ox+col*step,oy+row*step,step-4,step-4,row?panel:pop);
+    if(!row)txt(String(col+1),ox+col*step+step*.37,oy+step*.24,59,54,31,true,ink);
+   }
+   txt('每格 1 平方厘米',ox,612,445,50,26,false,fg);
+   txt(cols+' × '+rows+' = '+(cols*rows),618,265,545,115,78,true);
+   rect(620,397,510,4,pop);txt(body,619,438,564,206,36);
+  }else if(art==='vibrate'){
+   rect(88,409,371,45,ink);rect(398,452,41,149,ink);
+   rect(156,384,303,24,pop);
+   for(const end of [-98,98,0]){
+    const edge=Array.from({length:21},(_,n)=>[459+n*13,384+end*(n/20)**2*(1.5-n/40)]);
+    poly([...edge,...edge.slice().reverse().map(([x,y])=>[x,y+22])],end?accent:pop);
+   }
+   rect(202,308,78,75,ink);txt('压紧',195,246,129,51,28,true);
+   txt('桌沿',257,480,116,52,27,true);txt('尺端振动示意',521,547,246,65,28,true);
+   txt(body,787,271,406,327,38,true);
+  }else if(art==='cycle'){
+   ['水面蒸发','遇冷凝结','降水回流'].forEach((v,i)=>{
+    const x=80+i*392;
+    rect(x,249,319,148,i===1?ink:panel);txt(v,x+67,294,236,66,40,true,i===1?paper:ink);
+    if(i<2)poly([[x+333,316],[x+357,316],[x+357,303],[x+379,323],[x+357,343],[x+357,330],[x+333,330]],accent);
+   });
+   txt(body,82,476,1118,175,40);
+  }else if(art==='water'){
    const rows=[['物体','我的预测','实际观察'],['木块','',''],['石块','',''],['实心橡皮泥','','']];
    const rh=rows.length===4?69:88;
    rows.forEach((row,i)=>row.forEach((s,j)=>{

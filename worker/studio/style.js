@@ -1,6 +1,40 @@
+import {roomStyle} from './room.js';
 import {landingStyle} from './landing-style.js';
 export const visual=`<link rel="stylesheet" href="/vendor/serif/index.css"><style>
 ${landingStyle}
+${roomStyle()}
+#qRoom nav button:not(.rm-selected){background:transparent!important;border:0!important;box-shadow:none!important;color:#456457!important}
+#qRoom nav button.rm-selected{background:#20614d!important;border-color:#20614d!important;color:white!important}
+#qRoom .rm-model button[aria-pressed=true]{background:#edb257!important}
+#qRoom .rm-model button[aria-pressed=false]{background:#d9ebde!important}
+#qRoom .rm-demo svg{background:none!important;border:0!important}
+#qRoom .rm-model button{min-height:0!important;min-width:0!important;border-radius:0!important;padding:0!important;border:1px solid #fffef8!important}
+#qAddText[hidden]{display:none!important}
+#content .q-room-entry{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:16px 18px;border:1px solid #c5d8c9;border-radius:12px;background:#f1f5ed;color:#1c493b;margin:12px 0}
+#content .q-room-entry div{flex:1 1 190px}
+#content .q-room-entry b{display:block;font-size:17px}
+#content .q-room-entry small{font-size:13px;line-height:1.6}
+#content .q-room-entry button{font-size:14px}
+#content .q-room-entry.q-incomplete{background:#fff5e3;border-color:#eadabb;color:#71501b}
+@media(max-width:760px){#content .q-room-entry div{flex-basis:100%}#content .q-room-entry button{flex:auto;padding-inline:9px}}
+.q-start-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:22px 0 8px}
+#qLocalText p{font-size:13px;line-height:1.6}
+#qLocalText textarea{resize:vertical;width:100%}
+#qDraftHint{max-width:36em;margin-inline:auto}
+#content .previewaction.q-output-row{display:block;margin:12px 0 6px}
+#content .q-output-row .row{display:flex;flex-wrap:wrap;gap:10px;margin:0;width:100%}
+#content .q-output-row button{flex:1 1 105px;white-space:nowrap;min-height:43px;font-size:14px}
+#content .q-output-row+.q-tools{align-items:center;gap:5px 14px;padding-bottom:2px;margin-top:6px}
+#content .q-tools .versionnote{margin-right:auto;font-size:13px}
+#content .q-tools .btn{font-size:14px!important;border:none!important;background:none!important;color:var(--ink)!important;box-shadow:none!important;min-height:36px!important;padding:5px!important}
+#content .q-tools .btn:hover{text-decoration:underline}
+@media(max-width:720px){
+ #content .q-tools .versionnote{width:100%;font-size:12px}
+ #content .q-output-row .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #content .q-output-row button{padding-inline:6px!important;font-size:14px!important}
+ #content .q-output-row+.q-tools{gap:5px}
+ #content .q-output-row+.q-tools button{font-size:13px!important}
+}
 .kl{border:1px solid #c5dbd0;border-radius:14px;background:#f4f8f2;margin:14px 0;padding:12px 16px;color:#18493d}
 .kl summary{cursor:pointer;font-size:16px;font-weight:650}
 .kl small{font-size:12px;margin-left:12px;color:#52675d}
@@ -32,7 +66,7 @@ dialog.vc{width:min(1020px,94vw);max-height:92dvh;padding:clamp(16px,3vw,36px);b
 .credit-meter small{flex-basis:100%;font-size:14px}
 .instant-gallery{margin:20px 0}
 .instant-gallery p{font-size:14px;margin:6px 0 14px}
-.instant-gallery>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.instant-gallery>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .instant-gallery button{padding:5px 5px 9px;border:1px solid #ddd8cb;border-radius:8px;background:#fffefa;color:#26463c;font:600 14px/1.4 var(--notebook-serif);cursor:pointer;min-width:0}
 .instant-gallery button:hover,.instant-gallery button[aria-pressed=true]{border-color:#275f48;box-shadow:0 0 0 1px #275f48;background:#edf4eb}
 .instant-gallery button[aria-pressed=true]:after{content:' ✓'}
@@ -122,7 +156,7 @@ body:not(.q-home) .brand .q-brand{font-size:20px}
 html[data-mode=dark] body:not(.q-home) .q-brand{color:white}
 .q-resources{margin-bottom:40px;color:inherit}
 .q-tabs,.q-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-body:not(.q-home) .preptabs{flex-wrap:wrap}
+body:not(.q-home) .preptabs{flex-wrap:wrap;scroll-margin-top:82px}
 body:not(.q-home) .preptabs button{white-space:nowrap;padding:10px 8px}
 .q-box{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:20px;border-radius:16px;margin:0 0 16px;min-width:0;overflow-wrap:anywhere}
 .q-box summary,.q-sub summary{cursor:pointer;font-weight:600}

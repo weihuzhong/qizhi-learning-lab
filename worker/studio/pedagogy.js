@@ -1,3 +1,4 @@
+import {courseGaps} from './course.js';
 // Page numbers refer to the printed text. The ministry PDF has seven front-matter pages.
 export function standardsFor(brief) {
  const grade=String(brief.grade||''), subject=String(brief.subject||'');
@@ -76,6 +77,7 @@ export function adaptLesson(lesson,mode){
  return {lesson:p,changes};
 }
 export function diagnose(p,b){
+ const gaps=courseGaps(p);
  const total=p.phases.reduce((a,x)=>a+x.minutes,0);
  const text=p.phases.map(x=>x.teacher+' '+x.student).join(' ');
  const weak=p.objectives.filter(v=>!/(说出|比较|解释|画出|辨认|提出|写出|判断|完成|记录|设计|区分|制作|指出|列出|举例|描述|演示|表达)/.test(v));
@@ -84,7 +86,7 @@ export function diagnose(p,b){
  return [
  ['教学目标',p.objectives.length&&!weak.length,'每条目标都有可观察动作','补充具体动作，例如“比较两个方案并说明理由”'],
  ['课堂时间',total===Number(b.minutes),total+' 分钟，与课时一致','环节合计 '+total+' 分钟，计划 '+b.minutes+' 分钟'],
- ['活动与评价',p.phases.every(x=>x.student?.trim()&&x.teacher?.trim()&&x.check?.trim())&&p.assessment.length,'各环节含师生活动和检查依据，已填写课末评价','请补全师生活动、检查依据和课末评价'],
+ ['活动与评价',!gaps.length&&p.phases.every(x=>x.student?.trim()&&x.teacher?.trim()&&x.check?.trim())&&p.assessment.length,'各环节含师生活动和检查依据，已填写课末评价',gaps.join(' ')||'请补全师生活动、检查依据和课末评价'],
  ['课堂参与',/交流|分组|讨论|小组|同桌|结对|互评|提问|合作|分享/.test(text),'检测到交流或合作任务','可增加一次同伴交流或复述'],
  ['资源适配',!((/仅黑板|无投影/.test(b.resources)&&electronic)||(/无网络|弱网/.test(b.resources)&&web)),'未发现已知设备冲突','有活动需要当前缺少的设备或网络，请检查并替换'],
  ['操作安全',!risky||/安全|远离|提醒|风险|不站人|不饮|防|看护|钝头/.test(p.preparation.join(' ')),risky?'课前准备含安全提示':'未触发操作类检查','补充材料使用、教师看护和清理要求'],

@@ -1,6 +1,7 @@
+import {coursePages} from './course.js';
 import {classroomSequence,classroomScene} from './classroom-scenes.js';
 export function lessonPages(p,b){
- const sequence=classroomSequence(p,b);
+ const sequence=coursePages(p,b)||classroomSequence(p,b);
  if(sequence)return sequence;
  const topic=p.title.replace(/[？?。]$/,'');
  const examples={
@@ -77,7 +78,8 @@ export function installDeck(){
   ['杂志排版','272321','FFF9EE','BD412B','F4DDCC','SimSun','folio'],
   ['现代公开课','183D88','F8FBFF','D7ED69','B2D2FF','Microsoft YaHei','lecture'],
   ['国风人文','214D48','FAF6EA','C55037','C4D8CA','SimSun','landscape'],
-  ['明快小学','203558','FFFEF7','FFC64D','FFF0BF','Microsoft YaHei','primary']
+  ['明快小学','203558','FFFEF7','FFC64D','FFF0BF','Microsoft YaHei','primary'],
+  ['课堂手记','174638','FBF8EE','EFAD52','E3EDDF','SimSun','journal']
  ];
  let current=0,assetCache={},images={},sessionId='',online=new URLSearchParams(location.search).has('ppt');
  const id=()=>JSON.stringify([T().lesson?.title,T().lesson?.phases,T().lesson?.objectives,T().lesson?.homework,T().lessonBrief?.grade,T().lessonBrief?.subject]);
@@ -85,7 +87,19 @@ export function installDeck(){
   const key=id();
   if(sessionId!==key){current=0;images={};sessionId=key}
   const saved=T().quickDeck;
-  if(saved?.key!==key||!Array.isArray(saved.pages))T().quickDeck={key,pages:lessonPages(T().lesson,T().lessonBrief||T().brief),theme:T().pptTemplate??6,edition:2};
+  if(saved?.key!==key||!Array.isArray(saved.pages)){
+   // Preserve the teacher's local text edits across topic switches and version restores.
+   // Do not copy template files, photos or histories into lesson or team payloads.
+   const history=Array.isArray(T().previousDecks)?T().previousDecks:[];
+   const recovered=history.find(d=>d.key===key&&d.pages?.length);
+   if(saved?.pages?.length&&saved.key){
+    let chars=0;
+    T().previousDecks=[saved,...history.filter(d=>d.key!==saved.key&&d.key!==key)]
+     .slice(0,8).filter(d=>(chars+=JSON.stringify(d).length)<=350000);
+   }
+   const preset=T().lesson.phases.some(x=>readPhase(x).answer)?10:6;
+   T().quickDeck=recovered||{key,pages:lessonPages(T().lesson,T().lessonBrief||T().brief),theme:T().pptTemplate??preset,edition:3};
+  }
   return T().quickDeck;
  }
  function compose(d,n){
@@ -201,7 +215,7 @@ export function installDeck(){
   const cover=lessonForBrief()?deck().pages[0]:{title:'课程标题',body:'年级 · 学科'};
   document.querySelectorAll('[data-instant]').forEach(btn=>{
    const i=Number(btn.dataset.instant);
-   btn.setAttribute('aria-pressed',String(i===(lessonForBrief()?deck().theme:T().pptTemplate??6)));
+   btn.setAttribute('aria-pressed',String(!library.active()&&i===(lessonForBrief()?deck().theme:T().pptTemplate??6)));
    paint(btn.firstChild,classroomScene({...cover,layout:'封面'},0,1,themes[i]));
    btn.onclick=()=>{
     library.disable();T().pptTemplate=i;
@@ -239,7 +253,7 @@ export function installDeck(){
   const update=()=>{saveTeaching();preview()};
   $('qTheme').onchange=e=>{if(e.target.value==='custom')return;library.disable();T().pptTemplate=d.theme=Number(e.target.value);syncTemplate();update();bindGallery()};
   $('qLayout').onchange=e=>{p.layout=e.target.value;delete p.art;update()};
-  for(const k of ['title','body','notes'])$('q'+k[0].toUpperCase()+k.slice(1)).oninput=e=>{p[k]=e.target.value;update()};
+  for(const k of ['title','body','notes'])$('q'+k[0].toUpperCase()+k.slice(1)).oninput=e=>{p[k]=e.target.value;if(k==='body'&&['area43','area54','cycle','vibrate'].includes(p.art))p.art='explain';update()};
   bindId('qPresent',()=>{
    const dialog=document.createElement('dialog');
    dialog.className='q-projector';
@@ -273,7 +287,7 @@ export function installDeck(){
    finally{btn.disabled=false;btn.textContent='下载固定放映版 PPTX'}
   });
   bindId('qPpt',async()=>{try{exportBlob(await pptBlob(),safeName(T().lesson.title)+'.pptx')}catch(e){toast(e.message)}});
-  bindId('qRestore',()=>{if(!confirm('用教案内容替换本页修改？'))return;delete images[current];d.pages[current]=lessonPages(T().lesson,T().lessonBrief||T().brief)[current];saveTeaching();render()});
+  bindId('qRestore',()=>{if(!confirm('用教案内容替换本页修改？'))return;const base=lessonPages(T().lesson,T().lessonBrief||T().brief)[current];if(!base)return toast('当前页在新版教案中已不存在，请先导出旧稿，再重建整份。');delete images[current];d.pages[current]=base;saveTeaching();render()});
   bindId('qShorten',()=>{const first=p.body.split(/[。！；\n]/)[0];if(first.length===p.body.length&&first.length<=40)return toast('本页已是短句');p.notes+='\n原稿　'+p.body;p.body=first.length>40?first.slice(0,39)+'…':first;p.shortened=true;saveTeaching();render()});
   bindId('qQuestion',()=>{if(p.body.length>75)return toast('请先精简文字');p.body+='\n你的依据是什么？';p.layout='提问';delete p.art;saveTeaching();render()});
   bindId('qEasy',()=>{
@@ -293,7 +307,7 @@ export function installDeck(){
    if(context.length>18000)return toast('教案较长，请使用在线 PPTMaster 或精简后重试');
    trigger.disabled=true;result.textContent='正在设计课堂问题、图文顺序和讲解提示…';
    try{
-    const r=await api('chat',{mode:'story',subject:b.subject,context,messages:[{role:'user',content:'请设计恰好 '+d.pages.length+' 页。按封面、导入、每个课堂环节各一页、迁移检查的顺序。只返回 JSON。'}]});
+    const r=await api('chat',{mode:'story',subject:b.subject,context,messages:[{role:'user',content:'请设计恰好 '+d.pages.length+' 页。按封面、环节任务、迁移检查的顺序。根据页数为关键环节安排先问后答，先让学生独立尝试，再用下一页核对推理。只返回 JSON。'}]});
     const candidates=parseStory(r.answer,d.pages.length);
     if(!result.isConnected)return;
     result.replaceChildren();
